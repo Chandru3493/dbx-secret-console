@@ -1,6 +1,3 @@
-# Local planning & personal notes (excluded from open-source repository)
-plan.md
-
 # Environment-specific Wrangler configs (copy from wrangler.example.toml for self-hosting)
 **/wrangler.toml
 

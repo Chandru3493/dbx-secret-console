@@ -72,15 +72,6 @@ code,
   background: var(--action-blue-hover);
 }
 
-.btn-brand {
-  background: var(--dbx-lava);
-  color: var(--text-inverse);
-}
-
-.btn-brand:hover:not(:disabled) {
-  background: var(--dbx-lava-hover);
-}
-
 .btn-secondary {
   background: #252B36;
   color: var(--text-primary);
@@ -366,8 +357,6 @@ code,
 /* Layout Utilities */
 .stack-sm { display: flex; flex-direction: column; gap: 14px; }
 .row-gap-xs { display: flex; align-items: center; gap: 6px; }
-.row-gap-sm { display: flex; align-items: center; gap: 10px; }
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .text-sm-muted { font-size: 12px; color: var(--text-muted); }
 .text-sm-sec { font-size: 12.5px; color: var(--text-secondary); }
 .text-md-sec { margin: 0; color: var(--text-secondary); font-size: 13px; }
@@ -376,12 +365,8 @@ code,
 .th-right { text-align: right; }
 .w-full { width: 100%; }
 .min-w-0 { min-width: 0; }
-.m-0 { margin: 0; }
 .mt-2 { margin-top: 8px; }
-.ml-2 { margin-left: 8px; }
 .m-auto { margin: auto; }
-.h1-page { margin: 0 0 6px; font-size: 19px; font-weight: 600; }
-.h2-card { font-size: 15px; font-weight: 600; }
 .h3-card { margin: 0; font-size: 14px; font-weight: 600; }
 .pad-compact { padding: 28px 14px; }
 .pad-table-empty { padding: 28px 16px; }

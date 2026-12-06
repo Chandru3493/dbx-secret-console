@@ -1,15 +1,6 @@
 /**
- * UTF-8 <-> Base64 encoding helpers & timestamp/byte formatters.
+ * Base64 decoding helper & timestamp/byte formatters.
  */
-
-export function encodeUtf8ToBase64(text) {
-  const bytes = new TextEncoder().encode(text);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
 
 export function decodeBase64ToUtf8(base64) {
   const binary = atob(base64);

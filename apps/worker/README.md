@@ -1,4 +1,4 @@
-# Databricks Secret Scope — Cloudflare Worker BFF (Phase 2)
+# DBX Secret Console — Cloudflare Worker BFF
 
 This directory holds the Cloudflare Worker configuration and Cloudflare D1 migrations for the Backend-for-Frontend (BFF) API proxy.
 

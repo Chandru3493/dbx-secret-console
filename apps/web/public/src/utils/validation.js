@@ -100,7 +100,7 @@ export function validateWorkspaceHost(rawInput) {
   };
 }
 
-export function detectCloudFromHost(hostname) {
+function detectCloudFromHost(hostname) {
   const h = (hostname || "").toLowerCase();
   if (h.endsWith(".azuredatabricks.net")) return "Azure";
   if (h.endsWith(".gcp.databricks.com")) return "GCP";

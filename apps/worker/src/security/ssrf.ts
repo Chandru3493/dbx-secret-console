@@ -27,7 +27,7 @@ function isIpLiteral(hostname: string): boolean {
   return false;
 }
 
-export function detectCloud(hostname: string): "Azure" | "AWS" | "GCP" | "Custom" {
+function detectCloud(hostname: string): "Azure" | "AWS" | "GCP" | "Custom" {
   const h = hostname.toLowerCase();
   if (h.endsWith(".azuredatabricks.net")) return "Azure";
   if (h.endsWith(".gcp.databricks.com")) return "GCP";
