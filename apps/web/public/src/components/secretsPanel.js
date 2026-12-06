@@ -77,38 +77,32 @@ export function renderSecretsPanel({
       const revealedValue = state.revealedSecrets.get(sec.key);
       const isRevealed = typeof revealedValue === "string";
 
-      const valueCell = isRevealing
-        ? el(
-            "div",
-            { className: "secret-value-cell" },
-            el("span", {
-              className: "secret-value-box skel is-revealing",
-              "aria-busy": "true",
-              "aria-label": "Revealing secret value",
-            })
-          )
+      const valueBox = isRevealing
+        ? el("span", {
+            className: "secret-value-box skel is-revealing",
+            "aria-busy": "true",
+            "aria-label": "Revealing secret value",
+          })
         : isRevealed
-          ? el(
-              "div",
-              { className: "secret-value-cell" },
-              el("span", { className: "secret-value-box", title: "Revealed secret value" }, revealedValue),
-              el(
-                "button",
-                {
-                  type: "button",
-                  className: "btn-icon",
-                  title: "Copy secret",
-                  "aria-label": `Copy value for ${sec.key}`,
-                  onClick: () => onCopySecret(sec.key, revealedValue),
-                },
-                icon("copy", 14)
-              )
-            )
-          : el(
-              "div",
-              { className: "secret-value-cell" },
-              el("span", { className: "secret-value-box is-masked", "aria-label": "Hidden" }, "••••••••••••")
-            );
+          ? el("span", { className: "secret-value-box", title: "Revealed secret value" }, revealedValue)
+          : el("span", { className: "secret-value-box is-masked", "aria-label": "Hidden" }, "••••••••••••");
+
+      const copyBtn = el(
+        "button",
+        {
+          type: "button",
+          className: "btn-icon",
+          disabled: !isRevealed,
+          title: isRevealed ? "Copy secret" : "Reveal secret to copy",
+          "aria-label": `Copy value for ${sec.key}`,
+          onClick: () => {
+            if (isRevealed) onCopySecret(sec.key, revealedValue);
+          },
+        },
+        icon("copy", 14)
+      );
+
+      const valueCell = el("div", { className: "secret-value-cell" }, valueBox, copyBtn);
 
       tbody.appendChild(
         el(

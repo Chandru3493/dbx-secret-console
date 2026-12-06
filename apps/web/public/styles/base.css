@@ -113,6 +113,7 @@ code,
   padding: 5px;
   width: 28px;
   height: 28px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -121,6 +122,15 @@ code,
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.btn-icon:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.btn-icon.is-spinning:disabled {
+  opacity: 0.75;
 }
 
 .btn-icon:hover:not(:disabled) {

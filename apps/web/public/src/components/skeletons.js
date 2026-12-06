@@ -203,7 +203,8 @@ export function renderSecretsTableSkeletonRows(count = 5) {
           el(
             "div",
             { className: "secret-value-cell" },
-            el("span", { className: "secret-value-box skel skel-value-box" })
+            el("span", { className: "secret-value-box skel skel-value-box" }),
+            el("span", { className: "skel skel-icon-box" })
           )
         ),
         el("td", {}, el("span", { className: "skel skel-ts-cell" })),
