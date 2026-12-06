@@ -140,6 +140,10 @@ code,
   overflow: hidden;
 }
 
+.btn.is-loading:disabled {
+  opacity: 0.82;
+}
+
 .btn.is-loading::after {
   content: "";
   position: absolute;
@@ -147,7 +151,7 @@ code,
   background: linear-gradient(
     90deg,
     transparent 20%,
-    rgba(255, 255, 255, 0.1) 50%,
+    rgba(255, 255, 255, 0.18) 50%,
     transparent 80%
   );
   background-size: 200% 100%;
@@ -427,10 +431,6 @@ code,
   animation: shimmer-sweep 1.5s ease-in-out infinite;
 }
 
-.skel-pill {
-  border-radius: 999px;
-}
-
 .skel-inline-badge {
   width: 24px;
   max-width: 100%;
@@ -447,9 +447,7 @@ code,
 
 @media (prefers-reduced-motion: reduce) {
   .skel,
-  .secret-value-box.skel,
   .btn.is-loading::after,
-  .btn-connect.is-loading::after,
   .btn-icon.is-spinning svg {
     animation: none;
   }

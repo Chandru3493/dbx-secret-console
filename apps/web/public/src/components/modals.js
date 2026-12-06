@@ -308,8 +308,10 @@ export function openDeleteConfirmModal({ title, description, confirmText, requir
     "Delete"
   );
 
+  let isDeleting = false;
   if (requireTypeMatch) {
     typeInput.addEventListener("input", () => {
+      if (isDeleting) return;
       deleteBtn.disabled = typeInput.value.trim() !== confirmText;
     });
   }
@@ -335,6 +337,8 @@ export function openDeleteConfirmModal({ title, description, confirmText, requir
   if (requireTypeMatch) typeInput.focus();
 
   deleteBtn.addEventListener("click", async () => {
+    if (isDeleting) return;
+    isDeleting = true;
     deleteBtn.disabled = true;
     deleteBtn.classList.add("is-loading");
     deleteBtn.textContent = "Deleting...";
@@ -342,11 +346,13 @@ export function openDeleteConfirmModal({ title, description, confirmText, requir
       await onConfirm();
       close();
     } catch (err) {
+      isDeleting = false;
       errorBox.textContent = err.message || "Delete failed.";
       errorBox.classList.remove("hidden");
       deleteBtn.disabled = requireTypeMatch && typeInput.value.trim() !== confirmText;
       deleteBtn.textContent = "Delete";
     } finally {
+      isDeleting = false;
       deleteBtn.classList.remove("is-loading");
     }
   });

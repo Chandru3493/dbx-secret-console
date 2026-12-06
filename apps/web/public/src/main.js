@@ -27,6 +27,7 @@ function loadModals() {
 let pendingPostConnectPath = null;
 let workspaceRequestSeq = 0;
 let scopeDetailsRequestSeq = 0;
+let workspaceMenuOpen = false;
 
 function fetchLiveAccountInfo(workspaceId, reqSeq) {
   api
@@ -168,15 +169,19 @@ async function loadWorkspaceContext(
       return;
     }
 
-    const targetScope =
-      (preferredScopeName && scopes.some((s) => s.name === preferredScopeName)
-        ? preferredScopeName
-        : scopes[0]?.name) || null;
+    const matchedScopeObj = preferredScopeName
+      ? scopes.find((s) => s.name === preferredScopeName)
+      : null;
+    const targetScopeObj = matchedScopeObj || scopes[0] || null;
+    const targetScope = targetScopeObj?.name || null;
+    const targetIsDatabricks = targetScopeObj?.backend_type === "DATABRICKS";
 
     store.setState({
       scopes,
       selectedScopeName: targetScope,
       scopesLoading: false,
+      secretsLoading: Boolean(targetIsDatabricks),
+      aclsLoading: Boolean(targetScope),
     });
 
     if (targetScope) {
@@ -340,18 +345,18 @@ function renderApp() {
   const root = document.getElementById("app");
   if (!root) return;
   const state = store.getState();
-  clearNode(root);
 
-  if (state.bootstrapping) {
-    root.appendChild(
-      state.route?.page === "scopes"
-        ? renderBootstrapWorkspaceSkeleton({ tab: state.route?.tab || "secrets" })
-        : renderBootstrapIntroSkeleton()
-    );
-    return;
-  }
-
-  if (!state.connected || state.route.page === "intro") {
+  if (state.bootstrapping || !state.connected || state.route.page === "intro") {
+    workspaceMenuOpen = false;
+    clearNode(root);
+    if (state.bootstrapping) {
+      root.appendChild(
+        state.route?.page === "scopes"
+          ? renderBootstrapWorkspaceSkeleton({ tab: state.route?.tab || "secrets" })
+          : renderBootstrapIntroSkeleton()
+      );
+      return;
+    }
     root.appendChild(
       renderIntroPage({
         onConnect: handleConnect,
@@ -359,6 +364,22 @@ function renderApp() {
     );
     return;
   }
+
+  const prevScopesScroll = root.querySelector(".scopes-list")?.scrollTop || 0;
+  const prevDetailScroll = root.querySelector(".detail-body")?.scrollTop || 0;
+  const activeEl = document.activeElement;
+  const focusLabel =
+    activeEl && root.contains(activeEl) ? activeEl.getAttribute("aria-label") : null;
+  const focusSelStart =
+    activeEl && "selectionStart" in activeEl && typeof activeEl.selectionStart === "number"
+      ? activeEl.selectionStart
+      : null;
+  const focusSelEnd =
+    activeEl && "selectionEnd" in activeEl && typeof activeEl.selectionEnd === "number"
+      ? activeEl.selectionEnd
+      : null;
+
+  clearNode(root);
 
   const mainArea = el(
     "main",
@@ -535,6 +556,10 @@ function renderApp() {
       { className: "workspace-shell" },
       renderTopBar({
         state,
+        initialMenuOpen: workspaceMenuOpen,
+        onMenuOpenChange: (open) => {
+          workspaceMenuOpen = open;
+        },
         onNavigate: goToPath,
         onSwitchWorkspace: (wsId) => loadWorkspaceContext(wsId),
         onOpenAddWorkspace: async () => {
@@ -578,6 +603,7 @@ function renderApp() {
             // clear local state regardless
           }
           pendingPostConnectPath = null;
+          workspaceMenuOpen = false;
           store.resetSession();
           navigateTo("/", { replace: true });
         },
@@ -585,6 +611,30 @@ function renderApp() {
       el("div", { className: "workspace-body" }, mainArea)
     )
   );
+
+  const nextScopesList = root.querySelector(".scopes-list");
+  if (nextScopesList && prevScopesScroll > 0) {
+    nextScopesList.scrollTop = prevScopesScroll;
+  }
+  const nextDetailBody = root.querySelector(".detail-body");
+  if (nextDetailBody && prevDetailScroll > 0) {
+    nextDetailBody.scrollTop = prevDetailScroll;
+  }
+  if (focusLabel) {
+    for (const node of root.querySelectorAll("[aria-label]")) {
+      if (node.getAttribute("aria-label") === focusLabel && !node.disabled) {
+        node.focus({ preventScroll: true });
+        if (focusSelStart !== null && typeof node.setSelectionRange === "function") {
+          try {
+            node.setSelectionRange(focusSelStart, focusSelEnd ?? focusSelStart);
+          } catch {
+            // Ignore non-selectable inputs
+          }
+        }
+        break;
+      }
+    }
+  }
 }
 
 window.addEventListener("popstate", () => {

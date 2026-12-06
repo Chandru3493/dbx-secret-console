@@ -3,6 +3,8 @@ import { maskClientId } from "../utils/encoding.js";
 
 export function renderTopBar({
   state,
+  initialMenuOpen = false,
+  onMenuOpenChange,
   onNavigate,
   onSwitchWorkspace,
   onOpenAddWorkspace,
@@ -10,16 +12,17 @@ export function renderTopBar({
   onOpenRotateSecret,
   onDisconnect,
 }) {
-  let switcherOpen = false;
+  let switcherOpen = Boolean(initialMenuOpen);
 
   const activeWs = state.workspaces.find((w) => w.id === state.activeWorkspaceId) || state.workspaces[0];
   const sp = state.servicePrincipal;
   const acc = state.liveAccount;
-  const switcherMenu = el("div", { className: "popover-menu hidden" });
+  const switcherMenu = el("div", { className: `popover-menu ${switcherOpen ? "" : "hidden"}` });
 
   function closeMenu() {
     switcherOpen = false;
     switcherMenu.classList.add("hidden");
+    if (onMenuOpenChange) onMenuOpenChange(false);
   }
 
   function populateSwitcherMenu() {
@@ -167,6 +170,10 @@ export function renderTopBar({
     e.stopPropagation();
   });
 
+  if (switcherOpen) {
+    document.addEventListener("click", closeMenu, { once: true });
+  }
+
   const switcherTrigger = el(
     "button",
     {
@@ -177,6 +184,7 @@ export function renderTopBar({
         e.stopPropagation();
         switcherOpen = !switcherOpen;
         switcherMenu.classList.toggle("hidden", !switcherOpen);
+        if (onMenuOpenChange) onMenuOpenChange(switcherOpen);
         if (switcherOpen) {
           document.addEventListener("click", closeMenu, { once: true });
         }

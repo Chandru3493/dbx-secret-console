@@ -118,7 +118,7 @@ export function renderBootstrapIntroSkeleton() {
   );
 }
 
-export function renderTopBarSkeleton() {
+function renderTopBarSkeleton() {
   return el(
     "header",
     { className: "topbar" },
@@ -138,7 +138,17 @@ export function renderTopBarSkeleton() {
       el(
         "div",
         { className: "workspace-switcher" },
-        el("span", { className: "skel skel-switcher" })
+        el(
+          "div",
+          { className: "switcher-trigger switcher-trigger-skel" },
+          el(
+            "div",
+            { className: "switcher-meta" },
+            el("span", { className: "skel skel-switcher-label" }),
+            el("span", { className: "skel skel-switcher-host" })
+          ),
+          el("span", { className: "skel skel-switcher-caret" })
+        )
       ),
       el("span", { className: "skel skel-topbar-btn" })
     )
@@ -335,8 +345,16 @@ export function renderDetailPaneSkeleton({ tab = "secrets" } = {}) {
       el(
         "div",
         { className: "detail-tabs" },
-        el("span", { className: "skel-tab-wrap" }, el("span", { className: "skel skel-tab" })),
-        el("span", { className: "skel-tab-wrap" }, el("span", { className: "skel skel-tab" }))
+        el(
+          "span",
+          { className: `skel-tab-wrap ${!isAcls ? "active" : ""}` },
+          el("span", { className: "skel skel-tab" })
+        ),
+        el(
+          "span",
+          { className: `skel-tab-wrap ${isAcls ? "active" : ""}` },
+          el("span", { className: "skel skel-tab" })
+        )
       )
     ),
     el("div", { className: "detail-body" }, bodyContent)
