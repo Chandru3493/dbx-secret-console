@@ -181,6 +181,7 @@ export function openCreateScopeModal({ onSubmit }) {
     }
 
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
     submitBtn.textContent = "Creating...";
     try {
       await onSubmit(payload);
@@ -190,6 +191,8 @@ export function openCreateScopeModal({ onSubmit }) {
       errorBox.classList.remove("hidden");
       submitBtn.disabled = false;
       submitBtn.textContent = "Create Scope";
+    } finally {
+      submitBtn.classList.remove("is-loading");
     }
   });
 }
@@ -274,6 +277,7 @@ export function openPutSecretModal({ scopeName, existingKey = "", existingValue 
     };
 
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
     submitBtn.textContent = "Saving...";
     try {
       await onSubmit(payload);
@@ -283,6 +287,8 @@ export function openPutSecretModal({ scopeName, existingKey = "", existingValue 
       errorBox.classList.remove("hidden");
       submitBtn.disabled = false;
       submitBtn.textContent = isEdit ? "Update Secret" : "Save Secret";
+    } finally {
+      submitBtn.classList.remove("is-loading");
     }
   });
 }
@@ -330,6 +336,7 @@ export function openDeleteConfirmModal({ title, description, confirmText, requir
 
   deleteBtn.addEventListener("click", async () => {
     deleteBtn.disabled = true;
+    deleteBtn.classList.add("is-loading");
     deleteBtn.textContent = "Deleting...";
     try {
       await onConfirm();
@@ -337,8 +344,10 @@ export function openDeleteConfirmModal({ title, description, confirmText, requir
     } catch (err) {
       errorBox.textContent = err.message || "Delete failed.";
       errorBox.classList.remove("hidden");
-      deleteBtn.disabled = false;
+      deleteBtn.disabled = requireTypeMatch && typeInput.value.trim() !== confirmText;
       deleteBtn.textContent = "Delete";
+    } finally {
+      deleteBtn.classList.remove("is-loading");
     }
   });
 }
@@ -390,6 +399,7 @@ export function openAddWorkspaceModal({ onSubmit }) {
       return;
     }
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
     submitBtn.textContent = "Adding...";
     try {
       await onSubmit({ label: labelInput.value.trim(), workspaceHost: check.normalizedHost });
@@ -399,6 +409,8 @@ export function openAddWorkspaceModal({ onSubmit }) {
       errorBox.classList.remove("hidden");
       submitBtn.disabled = false;
       submitBtn.textContent = "Add Workspace";
+    } finally {
+      submitBtn.classList.remove("is-loading");
     }
   });
 }
@@ -457,6 +469,8 @@ export function openPutAclModal({ scopeName, existingPrincipal = "", existingPer
       return;
     }
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
+    submitBtn.textContent = "Saving...";
     try {
       await onSubmit({ scope: scopeName, principal: p, permission: permSelect.value });
       close();
@@ -464,6 +478,9 @@ export function openPutAclModal({ scopeName, existingPrincipal = "", existingPer
       errorBox.textContent = err.message || "Failed to save ACL.";
       errorBox.classList.remove("hidden");
       submitBtn.disabled = false;
+      submitBtn.textContent = "Save";
+    } finally {
+      submitBtn.classList.remove("is-loading");
     }
   });
 }
@@ -522,6 +539,8 @@ export function openRotateSecretModal({ onSubmit }) {
       return;
     }
     submitBtn.disabled = true;
+    submitBtn.classList.add("is-loading");
+    submitBtn.textContent = "Updating...";
     try {
       await onSubmit(secretInput.value.trim());
       close();
@@ -529,6 +548,9 @@ export function openRotateSecretModal({ onSubmit }) {
       errorBox.textContent = e.message || "Failed to update secret.";
       errorBox.classList.remove("hidden");
       submitBtn.disabled = false;
+      submitBtn.textContent = "Update Secret";
+    } finally {
+      submitBtn.classList.remove("is-loading");
     }
   });
 }

@@ -42,4 +42,8 @@
 
   --radius-sm: 6px;
   --radius-md: 8px;
+
+  --skel-base: #1E232C;
+  --skel-highlight: #2B3342;
+  --skel-border: #272D37;
 }

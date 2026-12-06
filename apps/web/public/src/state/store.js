@@ -4,10 +4,13 @@
  */
 
 const initialState = {
+  bootstrapping: true,
   connected: false,
   route: { page: "intro", scopeName: null, tab: "secrets" },
-  loading: false,
-  connecting: false,
+  scopesLoading: false,
+  secretsLoading: false,
+  aclsLoading: false,
+  accountLoading: false,
 
   servicePrincipal: null, // { id, clientId, hasSecret: true }
   workspaces: [], // [{ id, label, workspaceHost, cloud }]
@@ -23,6 +26,7 @@ const initialState = {
   secrets: [],
   secretSearch: "",
   revealedSecrets: new Map(), // key -> string
+  revealingSecrets: new Set(), // Set<string> of secret keys currently fetching
 
   acls: [],
 };
@@ -32,6 +36,7 @@ class Store {
     this.state = {
       ...initialState,
       revealedSecrets: new Map(),
+      revealingSecrets: new Set(),
     };
     this.listeners = new Set();
   }
@@ -63,8 +68,11 @@ class Store {
   }
 
   clearRevealedSecrets() {
-    if (this.state.revealedSecrets.size === 0) return;
-    this.setState({ revealedSecrets: new Map() });
+    if (this.state.revealedSecrets.size === 0 && this.state.revealingSecrets.size === 0) return;
+    this.setState({
+      revealedSecrets: new Map(),
+      revealingSecrets: new Set(),
+    });
   }
 
   hideSecret(key) {
@@ -80,11 +88,28 @@ class Store {
     this.setState({ revealedSecrets: next });
   }
 
+  startRevealingSecret(key) {
+    if (this.state.revealingSecrets.has(key)) return;
+    const next = new Set(this.state.revealingSecrets);
+    next.add(key);
+    this.setState({ revealingSecrets: next });
+  }
+
+  finishRevealingSecret(key) {
+    if (!this.state.revealingSecrets.has(key)) return;
+    const next = new Set(this.state.revealingSecrets);
+    next.delete(key);
+    this.setState({ revealingSecrets: next });
+  }
+
   resetSession() {
     this.state.revealedSecrets.clear();
+    this.state.revealingSecrets.clear();
     this.setState({
       ...initialState,
+      bootstrapping: false,
       revealedSecrets: new Map(),
+      revealingSecrets: new Set(),
     });
   }
 }

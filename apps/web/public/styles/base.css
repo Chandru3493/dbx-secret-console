@@ -135,6 +135,36 @@ code,
   border-color: var(--status-danger-border);
 }
 
+.btn.is-loading {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.1) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes spin-refresh {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-icon.is-spinning svg {
+  animation: spin-refresh 0.9s linear infinite;
+}
+
 /* Forms */
 .field {
   display: flex;
@@ -373,3 +403,54 @@ code,
 .popover-foot { padding: 8px 4px 2px; border-top: 1px solid var(--border-subtle); margin-top: 6px; }
 .ws-opt-label { font-weight: 600; font-size: 13px; color: var(--text-primary); }
 .ws-opt-host { font-size: 11.5px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; }
+
+/* Shimmer Skeleton Primitives */
+@keyframes shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skel {
+  display: inline-block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--skel-base) 25%,
+    var(--skel-highlight) 50%,
+    var(--skel-base) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 1.5s ease-in-out infinite;
+}
+
+.skel-pill {
+  border-radius: 999px;
+}
+
+.skel-inline-badge {
+  width: 24px;
+  max-width: 100%;
+  height: 15px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.skel-icon-box {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel,
+  .secret-value-box.skel,
+  .btn.is-loading::after,
+  .btn-connect.is-loading::after,
+  .btn-icon.is-spinning svg {
+    animation: none;
+  }
+}

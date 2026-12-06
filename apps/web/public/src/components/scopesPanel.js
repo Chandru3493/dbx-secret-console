@@ -1,5 +1,6 @@
 import { buildScopePath } from "../router.js";
 import { clearNode, el, icon } from "../utils/dom.js";
+import { renderFilterPillsSkeleton, renderScopesSkeletonItems } from "./skeletons.js";
 
 export function renderScopesPanel({
   state,
@@ -9,7 +10,11 @@ export function renderScopesPanel({
   onSearchChange,
   onFilterChange,
 }) {
-  const listEl = el("div", { className: "scopes-list" });
+  const isLoading = Boolean(state.scopesLoading);
+  const listEl = el("div", {
+    className: "scopes-list",
+    ...(isLoading ? { "aria-busy": "true", "aria-label": "Loading secret scopes" } : {}),
+  });
 
   function renderScopeItems(query, backendFilter) {
     clearNode(listEl);
@@ -86,6 +91,7 @@ export function renderScopesPanel({
     className: "input",
     type: "search",
     value: state.scopeSearch,
+    disabled: isLoading,
     placeholder: "Filter scopes...",
     "aria-label": "Filter secret scopes",
     onInput: (e) => {
@@ -107,7 +113,13 @@ export function renderScopesPanel({
     },
   ];
 
-  renderScopeItems(state.scopeSearch, state.scopeBackendFilter);
+  if (isLoading) {
+    for (const skelItem of renderScopesSkeletonItems(6)) {
+      listEl.appendChild(skelItem);
+    }
+  } else {
+    renderScopeItems(state.scopeSearch, state.scopeBackendFilter);
+  }
 
   return el(
     "section",
@@ -126,7 +138,8 @@ export function renderScopesPanel({
             "button",
             {
               type: "button",
-              className: "btn-icon",
+              className: `btn-icon ${isLoading ? "is-spinning" : ""}`,
+              disabled: isLoading,
               title: "Refresh",
               "aria-label": "Refresh scopes",
               onClick: () => onRefreshScopes(),
@@ -138,6 +151,7 @@ export function renderScopesPanel({
             {
               type: "button",
               className: "btn btn-primary btn-sm",
+              disabled: isLoading,
               onClick: () => onOpenCreateScope(),
             },
             icon("plus", 14),
@@ -146,21 +160,23 @@ export function renderScopesPanel({
         )
       ),
       searchInput,
-      el(
-        "div",
-        { className: "filter-pills" },
-        ...filters.map((f) =>
-          el(
-            "button",
-            {
-              type: "button",
-              className: `filter-pill ${state.scopeBackendFilter === f.id ? "active" : ""}`,
-              onClick: () => onFilterChange(f.id),
-            },
-            f.label
+      isLoading
+        ? renderFilterPillsSkeleton()
+        : el(
+            "div",
+            { className: "filter-pills" },
+            ...filters.map((f) =>
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: `filter-pill ${state.scopeBackendFilter === f.id ? "active" : ""}`,
+                  onClick: () => onFilterChange(f.id),
+                },
+                f.label
+              )
+            )
           )
-        )
-      )
     ),
     listEl
   );

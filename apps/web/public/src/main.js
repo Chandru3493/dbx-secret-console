@@ -2,6 +2,10 @@ import { api } from "./api/client.js";
 import { renderIntroPage } from "./components/introPage.js";
 import { renderScopesPanel } from "./components/scopesPanel.js";
 import { renderSecretsPanel } from "./components/secretsPanel.js";
+import {
+  renderBootstrapIntroSkeleton,
+  renderBootstrapWorkspaceSkeleton,
+} from "./components/skeletons.js";
 import { showToast } from "./components/toast.js";
 import { renderTopBar } from "./components/topBar.js";
 import { buildScopePath, navigateTo, parseRoute } from "./router.js";
@@ -21,8 +25,34 @@ function loadModals() {
 }
 
 let pendingPostConnectPath = null;
+let workspaceRequestSeq = 0;
+let scopeDetailsRequestSeq = 0;
+
+function fetchLiveAccountInfo(workspaceId, reqSeq) {
+  api
+    .fetchLiveAccountInfo(workspaceId)
+    .then((liveAccount) => {
+      if (
+        reqSeq !== workspaceRequestSeq ||
+        store.getState().activeWorkspaceId !== workspaceId
+      ) {
+        return;
+      }
+      store.setState({ liveAccount, accountLoading: false });
+    })
+    .catch(() => {
+      if (
+        reqSeq !== workspaceRequestSeq ||
+        store.getState().activeWorkspaceId !== workspaceId
+      ) {
+        return;
+      }
+      store.setState({ accountLoading: false });
+    });
+}
 
 async function loadScopeDetails(workspaceId, scopeName, tab = "secrets") {
+  const reqSeq = ++scopeDetailsRequestSeq;
   store.clearRevealedSecrets();
   const scope = store.getState().scopes.find((s) => s.name === scopeName);
   if (!scope) {
@@ -30,28 +60,48 @@ async function loadScopeDetails(workspaceId, scopeName, tab = "secrets") {
       selectedScopeName: null,
       secrets: [],
       acls: [],
+      secretsLoading: false,
+      aclsLoading: false,
       route: { page: "scopes", scopeName: null, tab: "secrets" },
     });
     return;
   }
 
+  const isDatabricks = scope.backend_type === "DATABRICKS";
   store.setState({
     selectedScopeName: scopeName,
     secretSearch: "",
     secrets: [],
     acls: [],
+    secretsLoading: isDatabricks,
+    aclsLoading: true,
     route: { page: "scopes", scopeName, tab },
   });
 
-  if (scope.backend_type === "DATABRICKS") {
+  if (isDatabricks) {
     api
       .listSecrets(workspaceId, scopeName)
       .then((secretsRes) => {
-        if (store.getState().selectedScopeName !== scopeName) return;
-        store.setState({ secrets: secretsRes.secrets || [] });
+        const cur = store.getState();
+        if (
+          reqSeq !== scopeDetailsRequestSeq ||
+          cur.activeWorkspaceId !== workspaceId ||
+          cur.selectedScopeName !== scopeName
+        ) {
+          return;
+        }
+        store.setState({ secrets: secretsRes.secrets || [], secretsLoading: false });
       })
       .catch((err) => {
-        if (store.getState().selectedScopeName !== scopeName) return;
+        const cur = store.getState();
+        if (
+          reqSeq !== scopeDetailsRequestSeq ||
+          cur.activeWorkspaceId !== workspaceId ||
+          cur.selectedScopeName !== scopeName
+        ) {
+          return;
+        }
+        store.setState({ secretsLoading: false });
         showToast({ title: "Error loading secrets", message: err.message, variant: "error" });
       });
   }
@@ -59,12 +109,27 @@ async function loadScopeDetails(workspaceId, scopeName, tab = "secrets") {
   api
     .listAcls(workspaceId, scopeName)
     .then((aclsRes) => {
-      if (store.getState().selectedScopeName !== scopeName) return;
-      store.setState({ acls: aclsRes.items || [] });
+      const cur = store.getState();
+      if (
+        reqSeq !== scopeDetailsRequestSeq ||
+        cur.activeWorkspaceId !== workspaceId ||
+        cur.selectedScopeName !== scopeName
+      ) {
+        return;
+      }
+      store.setState({ acls: aclsRes.items || [], aclsLoading: false });
     })
     .catch((err) => {
-      const current = store.getState();
-      if (current.selectedScopeName === scopeName && current.route.tab === "acls") {
+      const cur = store.getState();
+      if (
+        reqSeq !== scopeDetailsRequestSeq ||
+        cur.activeWorkspaceId !== workspaceId ||
+        cur.selectedScopeName !== scopeName
+      ) {
+        return;
+      }
+      store.setState({ aclsLoading: false });
+      if (cur.route.tab === "acls") {
         showToast({ title: "Error loading ACLs", message: err.message, variant: "error" });
       }
     });
@@ -76,31 +141,33 @@ async function loadWorkspaceContext(
   preferredTab = "secrets",
   preloadedScopes = null
 ) {
+  const reqSeq = ++workspaceRequestSeq;
   store.clearRevealedSecrets();
   store.setState({
     activeWorkspaceId: workspaceId,
-    loading: !preloadedScopes,
+    scopesLoading: !preloadedScopes,
+    accountLoading: true,
     liveAccount: null,
     scopes: preloadedScopes || [],
     secrets: [],
     acls: [],
+    secretsLoading: false,
+    aclsLoading: false,
     selectedScopeName: null,
   });
 
   // Fetch live account metadata in the background without blocking scope/secret rendering.
-  api
-    .fetchLiveAccountInfo(workspaceId)
-    .then((liveAccount) => {
-      if (store.getState().activeWorkspaceId === workspaceId) {
-        store.setState({ liveAccount });
-      }
-    })
-    .catch(() => {
-      // Non-fatal; workspace scopes still remain functional.
-    });
+  fetchLiveAccountInfo(workspaceId, reqSeq);
 
   try {
     const scopes = preloadedScopes || (await api.listScopes(workspaceId)).scopes || [];
+    if (
+      reqSeq !== workspaceRequestSeq ||
+      store.getState().activeWorkspaceId !== workspaceId
+    ) {
+      return;
+    }
+
     const targetScope =
       (preferredScopeName && scopes.some((s) => s.name === preferredScopeName)
         ? preferredScopeName
@@ -109,7 +176,7 @@ async function loadWorkspaceContext(
     store.setState({
       scopes,
       selectedScopeName: targetScope,
-      loading: false,
+      scopesLoading: false,
     });
 
     if (targetScope) {
@@ -119,7 +186,13 @@ async function loadWorkspaceContext(
       navigateTo("/scopes", { replace: true });
     }
   } catch (err) {
-    store.setState({ loading: false });
+    if (
+      reqSeq !== workspaceRequestSeq ||
+      store.getState().activeWorkspaceId !== workspaceId
+    ) {
+      return;
+    }
+    store.setState({ scopesLoading: false });
     showToast({ title: "Failed to load workspace", message: err.message, variant: "error" });
   }
 }
@@ -178,53 +251,79 @@ function goToPath(path) {
 }
 
 async function handleConnect(payload) {
-  store.setState({ connecting: true });
-  try {
-    const res = await api.connectServicePrincipal(payload);
-    const firstWsId = res.workspaces[0]?.id;
-    const desired = pendingPostConnectPath ? parseRoute(pendingPostConnectPath) : null;
-    pendingPostConnectPath = null;
+  const res = await api.connectServicePrincipal(payload);
+  const firstWsId = res.workspaces[0]?.id;
+  const desired = pendingPostConnectPath ? parseRoute(pendingPostConnectPath) : null;
+  pendingPostConnectPath = null;
 
-    const initialRoute = {
-      page: "scopes",
-      scopeName: desired?.scopeName || null,
-      tab: desired?.tab || "secrets",
-    };
+  const initialRoute = {
+    page: "scopes",
+    scopeName: desired?.scopeName || null,
+    tab: desired?.tab || "secrets",
+  };
 
-    store.setState({
-      connected: true,
-      connecting: false,
-      route: initialRoute,
-      servicePrincipal: res.servicePrincipal,
-      workspaces: res.workspaces,
-      activeWorkspaceId: firstWsId,
-    });
+  store.setState({
+    bootstrapping: false,
+    connected: true,
+    scopesLoading: !res.initialScopes,
+    route: initialRoute,
+    servicePrincipal: res.servicePrincipal,
+    workspaces: res.workspaces,
+    activeWorkspaceId: firstWsId,
+  });
 
-    await loadWorkspaceContext(
-      firstWsId,
-      initialRoute.scopeName,
-      initialRoute.tab,
-      res.initialScopes || null
-    );
-  } catch (err) {
-    store.setState({ connecting: false });
-    throw err;
-  }
+  await loadWorkspaceContext(
+    firstWsId,
+    initialRoute.scopeName,
+    initialRoute.tab,
+    res.initialScopes || null
+  );
 }
 
 async function handleToggleRevealSecret(key) {
   const state = store.getState();
+  if (state.revealingSecrets.has(key)) {
+    return;
+  }
   if (state.revealedSecrets.has(key)) {
     store.hideSecret(key);
     return;
   }
 
+  const workspaceId = state.activeWorkspaceId;
+  const scopeName = state.selectedScopeName;
+  const reqSeq = scopeDetailsRequestSeq;
+
+  store.startRevealingSecret(key);
   try {
-    const res = await api.getSecret(state.activeWorkspaceId, state.selectedScopeName, key);
+    const res = await api.getSecret(workspaceId, scopeName, key);
     const utf8Value = decodeBase64ToUtf8(res.value);
-    store.revealSecret(key, utf8Value);
+    const cur = store.getState();
+    if (
+      reqSeq === scopeDetailsRequestSeq &&
+      cur.activeWorkspaceId === workspaceId &&
+      cur.selectedScopeName === scopeName
+    ) {
+      store.revealSecret(key, utf8Value);
+    }
   } catch (err) {
-    showToast({ title: "Failed to reveal secret", message: err.message, variant: "error" });
+    const cur = store.getState();
+    if (
+      reqSeq === scopeDetailsRequestSeq &&
+      cur.activeWorkspaceId === workspaceId &&
+      cur.selectedScopeName === scopeName
+    ) {
+      showToast({ title: "Failed to reveal secret", message: err.message, variant: "error" });
+    }
+  } finally {
+    const cur = store.getState();
+    if (
+      reqSeq === scopeDetailsRequestSeq &&
+      cur.activeWorkspaceId === workspaceId &&
+      cur.selectedScopeName === scopeName
+    ) {
+      store.finishRevealingSecret(key);
+    }
   }
 }
 
@@ -243,10 +342,18 @@ function renderApp() {
   const state = store.getState();
   clearNode(root);
 
+  if (state.bootstrapping) {
+    root.appendChild(
+      state.route?.page === "scopes"
+        ? renderBootstrapWorkspaceSkeleton({ tab: state.route?.tab || "secrets" })
+        : renderBootstrapIntroSkeleton()
+    );
+    return;
+  }
+
   if (!state.connected || state.route.page === "intro") {
     root.appendChild(
       renderIntroPage({
-        connecting: state.connecting,
         onConnect: handleConnect,
       })
     );
@@ -349,8 +456,31 @@ function renderApp() {
             onSubmit: async (payload) => {
               await api.putAcl(state.activeWorkspaceId, payload);
               showToast({ title: "ACL saved", message: `${payload.principal}: ${payload.permission}` });
-              const aclsRes = await api.listAcls(state.activeWorkspaceId, state.selectedScopeName);
-              store.setState({ acls: aclsRes.items || [] });
+              const { activeWorkspaceId, selectedScopeName } = store.getState();
+              if (!activeWorkspaceId || !selectedScopeName) return;
+              const reqSeq = scopeDetailsRequestSeq;
+              store.setState({ aclsLoading: true });
+              try {
+                const aclsRes = await api.listAcls(activeWorkspaceId, selectedScopeName);
+                const cur = store.getState();
+                if (
+                  reqSeq === scopeDetailsRequestSeq &&
+                  cur.activeWorkspaceId === activeWorkspaceId &&
+                  cur.selectedScopeName === selectedScopeName
+                ) {
+                  store.setState({ acls: aclsRes.items || [], aclsLoading: false });
+                }
+              } catch (err) {
+                const cur = store.getState();
+                if (
+                  reqSeq === scopeDetailsRequestSeq &&
+                  cur.activeWorkspaceId === activeWorkspaceId &&
+                  cur.selectedScopeName === selectedScopeName
+                ) {
+                  store.setState({ aclsLoading: false });
+                }
+                showToast({ title: "Error loading ACLs", message: err.message, variant: "error" });
+              }
             },
           });
         },
@@ -367,8 +497,31 @@ function renderApp() {
                 principal,
               });
               showToast({ title: "ACL removed", message: principal });
-              const aclsRes = await api.listAcls(state.activeWorkspaceId, state.selectedScopeName);
-              store.setState({ acls: aclsRes.items || [] });
+              const { activeWorkspaceId, selectedScopeName } = store.getState();
+              if (!activeWorkspaceId || !selectedScopeName) return;
+              const reqSeq = scopeDetailsRequestSeq;
+              store.setState({ aclsLoading: true });
+              try {
+                const aclsRes = await api.listAcls(activeWorkspaceId, selectedScopeName);
+                const cur = store.getState();
+                if (
+                  reqSeq === scopeDetailsRequestSeq &&
+                  cur.activeWorkspaceId === activeWorkspaceId &&
+                  cur.selectedScopeName === selectedScopeName
+                ) {
+                  store.setState({ acls: aclsRes.items || [], aclsLoading: false });
+                }
+              } catch (err) {
+                const cur = store.getState();
+                if (
+                  reqSeq === scopeDetailsRequestSeq &&
+                  cur.activeWorkspaceId === activeWorkspaceId &&
+                  cur.selectedScopeName === selectedScopeName
+                ) {
+                  store.setState({ aclsLoading: false });
+                }
+                showToast({ title: "Error loading ACLs", message: err.message, variant: "error" });
+              }
             },
           });
         },
@@ -442,6 +595,9 @@ store.subscribe(renderApp);
 
 async function bootstrap() {
   const initialPath = window.location.pathname;
+  store.setSilent({ route: parseRoute(initialPath) });
+  renderApp();
+
   const session = await initialSessionPromise;
   if (session && session.connected && session.workspaces?.length) {
     const firstWsId = session.workspaces[0].id;
@@ -453,7 +609,9 @@ async function bootstrap() {
     };
 
     store.setState({
+      bootstrapping: false,
       connected: true,
+      scopesLoading: true,
       route: targetRoute,
       servicePrincipal: session.servicePrincipal,
       workspaces: session.workspaces,
@@ -464,8 +622,8 @@ async function bootstrap() {
     return;
   }
 
+  store.setSilent({ bootstrapping: false });
   applyRoute(initialPath, { replace: true });
-  renderApp();
 }
 
 bootstrap();

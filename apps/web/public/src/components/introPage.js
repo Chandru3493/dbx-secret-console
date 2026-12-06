@@ -1,8 +1,9 @@
 import { clearNode, el, icon } from "../utils/dom.js";
 import { validateClientId, validateClientSecret, validateWorkspaceHost } from "../utils/validation.js";
 
-export function renderIntroPage({ onConnect, connecting }) {
+export function renderIntroPage({ onConnect }) {
   let showSecret = false;
+  let isSubmitting = false;
   const hostEntries = [{ label: "Production", workspaceHost: "" }];
 
   const clientIdInput = el("input", {
@@ -47,6 +48,7 @@ export function renderIntroPage({ onConnect, connecting }) {
         className: "input",
         type: "text",
         value: entry.label,
+        disabled: isSubmitting,
         placeholder: "Label",
         "aria-label": `Workspace ${idx + 1} label`,
         onInput: (e) => {
@@ -58,6 +60,7 @@ export function renderIntroPage({ onConnect, connecting }) {
         className: "input",
         type: "url",
         value: entry.workspaceHost,
+        disabled: isSubmitting,
         placeholder: "https://adb-123456.7.azuredatabricks.net",
         "aria-label": `Workspace ${idx + 1} host URL`,
         onInput: (e) => {
@@ -70,11 +73,11 @@ export function renderIntroPage({ onConnect, connecting }) {
         {
           type: "button",
           className: "btn-icon danger",
-          disabled: hostEntries.length <= 1,
+          disabled: isSubmitting || hostEntries.length <= 1,
           title: "Remove host",
           "aria-label": "Remove workspace host",
           onClick: () => {
-            if (hostEntries.length > 1) {
+            if (!isSubmitting && hostEntries.length > 1) {
               hostEntries.splice(idx, 1);
               renderHostRows();
             }
@@ -89,11 +92,43 @@ export function renderIntroPage({ onConnect, connecting }) {
 
   renderHostRows();
 
+  const addHostBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "btn btn-ghost btn-sm",
+      onClick: () => {
+        if (isSubmitting) return;
+        hostEntries.push({ label: `Workspace ${hostEntries.length + 1}`, workspaceHost: "" });
+        renderHostRows();
+      },
+    },
+    icon("plus", 14),
+    "Add host"
+  );
+
   const submitBtn = el(
     "button",
-    { type: "submit", className: "btn-connect", disabled: connecting },
-    connecting ? "Connecting..." : "Connect workspace"
+    { type: "submit", className: "btn-connect" },
+    "Connect workspace"
   );
+
+  function setSubmitting(next) {
+    isSubmitting = next;
+    clientIdInput.disabled = next;
+    clientSecretInput.disabled = next;
+    secretEyeBtn.disabled = next;
+    addHostBtn.disabled = next;
+    for (const input of hostsContainer.querySelectorAll("input")) {
+      input.disabled = next;
+    }
+    for (const btn of hostsContainer.querySelectorAll("button")) {
+      btn.disabled = next || hostEntries.length <= 1;
+    }
+    submitBtn.disabled = next;
+    submitBtn.classList.toggle("is-loading", next);
+    submitBtn.textContent = next ? "Connecting..." : "Connect workspace";
+  }
 
   const form = el(
     "form",
@@ -102,6 +137,7 @@ export function renderIntroPage({ onConnect, connecting }) {
       novalidate: true,
       onSubmit: async (e) => {
         e.preventDefault();
+        if (isSubmitting) return;
         formError.classList.add("hidden");
 
         const idErr = validateClientId(clientIdInput.value);
@@ -128,6 +164,7 @@ export function renderIntroPage({ onConnect, connecting }) {
           }
         }
 
+        setSubmitting(true);
         try {
           await onConnect({
             clientId: clientIdInput.value.trim(),
@@ -138,6 +175,7 @@ export function renderIntroPage({ onConnect, connecting }) {
             })),
           });
         } catch (err) {
+          setSubmitting(false);
           formError.textContent = err.message || "Failed to connect.";
           formError.classList.remove("hidden");
         }
@@ -162,19 +200,7 @@ export function renderIntroPage({ onConnect, connecting }) {
         "div",
         { className: "field-label" },
         el("span", {}, "Workspace Hosts"),
-        el(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-ghost btn-sm",
-            onClick: () => {
-              hostEntries.push({ label: `Workspace ${hostEntries.length + 1}`, workspaceHost: "" });
-              renderHostRows();
-            },
-          },
-          icon("plus", 14),
-          "Add host"
-        )
+        addHostBtn
       ),
       hostsContainer
     ),

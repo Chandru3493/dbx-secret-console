@@ -3,6 +3,7 @@ import { clearNode, el, icon } from "../utils/dom.js";
 import { formatEpochMs } from "../utils/encoding.js";
 import { MAX_SECRETS_PER_SCOPE } from "../utils/validation.js";
 import { renderAclsTab } from "./aclsTab.js";
+import { renderDetailPaneSkeleton, renderSecretsTableSkeletonRows } from "./skeletons.js";
 
 export function renderSecretsPanel({
   state,
@@ -18,6 +19,10 @@ export function renderSecretsPanel({
   onSecretSearchChange,
 }) {
   const scope = state.scopes.find((s) => s.name === state.selectedScopeName);
+
+  if (state.scopesLoading && !scope) {
+    return renderDetailPaneSkeleton({ tab: state.route?.tab || "secrets" });
+  }
 
   if (!scope) {
     return el(
@@ -68,31 +73,42 @@ export function renderSecretsPanel({
     }
 
     for (const sec of filtered) {
+      const isRevealing = state.revealingSecrets.has(sec.key);
       const revealedValue = state.revealedSecrets.get(sec.key);
       const isRevealed = typeof revealedValue === "string";
 
-      const valueCell = isRevealed
+      const valueCell = isRevealing
         ? el(
             "div",
             { className: "secret-value-cell" },
-            el("span", { className: "secret-value-box", title: "Revealed secret value" }, revealedValue),
-            el(
-              "button",
-              {
-                type: "button",
-                className: "btn-icon",
-                title: "Copy secret",
-                "aria-label": `Copy value for ${sec.key}`,
-                onClick: () => onCopySecret(sec.key, revealedValue),
-              },
-              icon("copy", 14)
-            )
+            el("span", {
+              className: "secret-value-box skel is-revealing",
+              "aria-busy": "true",
+              "aria-label": "Revealing secret value",
+            })
           )
-        : el(
-            "div",
-            { className: "secret-value-cell" },
-            el("span", { className: "secret-value-box is-masked", "aria-label": "Hidden" }, "••••••••••••")
-          );
+        : isRevealed
+          ? el(
+              "div",
+              { className: "secret-value-cell" },
+              el("span", { className: "secret-value-box", title: "Revealed secret value" }, revealedValue),
+              el(
+                "button",
+                {
+                  type: "button",
+                  className: "btn-icon",
+                  title: "Copy secret",
+                  "aria-label": `Copy value for ${sec.key}`,
+                  onClick: () => onCopySecret(sec.key, revealedValue),
+                },
+                icon("copy", 14)
+              )
+            )
+          : el(
+              "div",
+              { className: "secret-value-cell" },
+              el("span", { className: "secret-value-box is-masked", "aria-label": "Hidden" }, "••••••••••••")
+            );
 
       tbody.appendChild(
         el(
@@ -112,6 +128,7 @@ export function renderSecretsPanel({
                 {
                   type: "button",
                   className: "btn-icon",
+                  disabled: isRevealing,
                   title: isRevealed ? "Hide secret" : "Reveal secret",
                   "aria-label": isRevealed ? `Hide secret ${sec.key}` : `Reveal secret ${sec.key}`,
                   onClick: () => onToggleRevealSecret(sec.key),
@@ -152,6 +169,7 @@ export function renderSecretsPanel({
       renderAclsTab({
         scopeName: scope.name,
         acls: state.acls,
+        loading: state.aclsLoading,
         onOpenPutAcl,
         onDeleteAcl,
       })
@@ -191,6 +209,52 @@ export function renderSecretsPanel({
           kvMeta?.dns_name ? el("span", { className: "akv-meta-val" }, kvMeta.dns_name) : null,
           kvMeta?.resource_id ? el("span", { className: "akv-meta-label" }, "Resource ID") : null,
           kvMeta?.resource_id ? el("span", { className: "akv-meta-val" }, kvMeta.resource_id) : null
+        )
+      )
+    );
+  } else if (state.secretsLoading) {
+    const searchInput = el("input", {
+      className: "input toolbar-search",
+      type: "search",
+      value: state.secretSearch,
+      disabled: true,
+      placeholder: "Filter keys...",
+      "aria-label": "Filter secret keys",
+    });
+
+    bodyEl.appendChild(
+      el(
+        "div",
+        { className: "toolbar-row" },
+        searchInput,
+        el("span", { className: "skel skel-counter", "aria-hidden": "true" })
+      )
+    );
+
+    bodyEl.appendChild(
+      el(
+        "div",
+        { className: "table-card" },
+        el(
+          "table",
+          { className: "data-table" },
+          el(
+            "thead",
+            {},
+            el(
+              "tr",
+              {},
+              el("th", {}, "Key"),
+              el("th", {}, "Value"),
+              el("th", {}, "Last Updated"),
+              el("th", { className: "th-right" }, "Actions")
+            )
+          ),
+          el(
+            "tbody",
+            { "aria-busy": "true", "aria-label": "Loading secrets" },
+            ...renderSecretsTableSkeletonRows(5)
+          )
         )
       )
     );
@@ -244,6 +308,16 @@ export function renderSecretsPanel({
       )
     );
   }
+
+  const secretsTabContent = isDatabricks
+    ? state.secretsLoading
+      ? ["Secrets", el("span", { className: "skel skel-inline-badge", "aria-hidden": "true" })]
+      : `Secrets (${state.secrets.length})`
+    : "Overview";
+
+  const aclsTabContent = state.aclsLoading
+    ? ["Permissions", el("span", { className: "skel skel-inline-badge", "aria-hidden": "true" })]
+    : `Permissions (${state.acls.length})`;
 
   return el(
     "section",
@@ -301,7 +375,7 @@ export function renderSecretsPanel({
               onSwitchTab("secrets");
             },
           },
-          isDatabricks ? `Secrets (${state.secrets.length})` : "Overview"
+          secretsTabContent
         ),
         el(
           "a",
@@ -315,7 +389,7 @@ export function renderSecretsPanel({
               onSwitchTab("acls");
             },
           },
-          `Permissions (${state.acls.length})`
+          aclsTabContent
         )
       )
     ),

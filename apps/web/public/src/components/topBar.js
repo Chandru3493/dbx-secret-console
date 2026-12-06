@@ -111,10 +111,24 @@ export function renderTopBar({
         { className: "popover-kv-list" },
         acc
           ? el("div", { className: "popover-kv" }, el("span", {}, "Account"), el("span", {}, acc.displayName))
-          : null,
+          : state.accountLoading
+            ? el(
+                "div",
+                { className: "popover-kv" },
+                el("span", {}, "Account"),
+                el("span", { className: "skel skel-kv-val", "aria-hidden": "true" })
+              )
+            : null,
         acc
           ? el("div", { className: "popover-kv" }, el("span", {}, "Org ID"), el("span", {}, acc.workspaceOrgId))
-          : null,
+          : state.accountLoading
+            ? el(
+                "div",
+                { className: "popover-kv" },
+                el("span", {}, "Org ID"),
+                el("span", { className: "skel skel-kv-val", "aria-hidden": "true" })
+              )
+            : null,
         sp
           ? el(
               "div",
