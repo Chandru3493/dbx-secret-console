@@ -14,8 +14,34 @@ import { HostValidationError, validateWorkspaceHost } from "./security/ssrf";
 import { Env, StoredServicePrincipal, StoredWorkspace } from "./types";
 
 const SCOPE_KEY_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_SECRET_BYTES = 128 * 1024;
+const MAX_REQUEST_BODY_BYTES = 256 * 1024;
 const SCOPE_CACHE_TTL_MS = 60_000;
+
+function isValidIdentifier(val: string): boolean {
+  return SCOPE_KEY_REGEX.test(val) && val !== "." && val !== "..";
+}
+
+function isValidUuid(val: string): boolean {
+  return UUID_REGEX.test(val);
+}
+
+// Lightweight per-isolate sliding-window rate limiter.
+const rateBuckets = new Map<string, number[]>();
+
+function isRateLimited(bucketKey: string, maxRequests: number, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const recent = (rateBuckets.get(bucketKey) || []).filter((ts) => ts > cutoff);
+  if (recent.length >= maxRequests) {
+    rateBuckets.set(bucketKey, recent);
+    return true;
+  }
+  recent.push(now);
+  rateBuckets.set(bucketKey, recent);
+  return false;
+}
 
 // Ephemeral per-isolate cache of scopeName -> backend_type (no secret keys or values).
 const scopeBackendCache = new Map<string, { expiresAt: number; backends: Map<string, string> }>();
@@ -61,13 +87,33 @@ function errorResponse(message: string, status = 400): Response {
 }
 
 class InvalidJsonBodyError extends Error {
-  readonly reason = "Invalid JSON request body.";
+  readonly reason: string;
+
+  constructor(reason = "Invalid JSON request body.") {
+    super(reason);
+    this.reason = reason;
+  }
 }
 
-async function readJsonBody<T>(request: Request): Promise<T> {
+async function readJsonBody<T extends Record<string, unknown>>(request: Request): Promise<T> {
+  const contentLength = Number(request.headers.get("Content-Length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+    throw new InvalidJsonBodyError("Request body exceeds 256 KB limit.");
+  }
+
+  const text = await request.text();
+  if (new TextEncoder().encode(text).length > MAX_REQUEST_BODY_BYTES) {
+    throw new InvalidJsonBodyError("Request body exceeds 256 KB limit.");
+  }
+
   try {
-    return (await request.json()) as T;
-  } catch {
+    const parsed = JSON.parse(text) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new InvalidJsonBodyError("JSON body must be an object.");
+    }
+    return parsed as T;
+  } catch (e) {
+    if (e instanceof InvalidJsonBodyError) throw e;
     throw new InvalidJsonBodyError();
   }
 }
@@ -164,6 +210,10 @@ export default {
       return errorResponse("Not found", 404);
     }
 
+    if (!["GET", "POST", "PUT", "DELETE", "HEAD"].includes(method)) {
+      return errorResponse("Method not allowed.", 405);
+    }
+
     if (path === "/api/health" && method === "GET") {
       return jsonResponse({ ok: true });
     }
@@ -171,6 +221,8 @@ export default {
     if (!verifyCsrfAndOrigin(request, env.ALLOWED_ORIGIN)) {
       return errorResponse("Forbidden origin or missing CSRF header.", 403);
     }
+
+    const clientIp = request.headers.get("CF-Connecting-IP") || "unknown";
 
     try {
       // GET /api/session
@@ -202,6 +254,9 @@ export default {
 
       // POST /api/connections
       if (path === "/api/connections" && method === "POST") {
+        if (isRateLimited(`connect:${clientIp}`, 15, 60_000)) {
+          return errorResponse("Too many connection attempts. Please wait a minute.", 429);
+        }
         const body = await readJsonBody<{
           clientId?: string;
           clientSecret?: string;
@@ -213,7 +268,7 @@ export default {
         if (!clientId || clientId.length < 6 || clientId.length > 128) {
           return errorResponse("Valid Service Principal Client ID is required.", 400);
         }
-        if (!clientSecret || clientSecret.length < 8) {
+        if (!clientSecret || clientSecret.length < 8 || clientSecret.length > 4096) {
           return errorResponse("Valid Service Principal Client Secret is required.", 400);
         }
         if (!Array.isArray(body.hosts) || body.hosts.length === 0 || body.hosts.length > 20) {
@@ -229,7 +284,7 @@ export default {
           }
           seen.add(check.normalizedHost);
           validatedHosts.push({
-            label: (h.label || "").trim() || `${check.cloud} Workspace`,
+            label: ((h.label || "").trim() || `${check.cloud} Workspace`).slice(0, 64),
             workspaceHost: check.normalizedHost,
             cloud: check.cloud,
           });
@@ -333,9 +388,12 @@ export default {
 
       // PUT /api/connections/secret
       if (path === "/api/connections/secret" && method === "PUT") {
+        if (isRateLimited(`rotate:${ownerId}`, 15, 60_000)) {
+          return errorResponse("Too many secret rotation attempts. Please wait.", 429);
+        }
         const body = await readJsonBody<{ clientSecret?: string }>(request);
         const newSecret = (body.clientSecret || "").trim();
-        if (!newSecret || newSecret.length < 8) {
+        if (!newSecret || newSecret.length < 8 || newSecret.length > 4096) {
           return errorResponse("Valid Client Secret is required.", 400);
         }
 
@@ -403,7 +461,7 @@ export default {
         await databricksFetch(check.normalizedHost, "/api/2.0/secrets/scopes/list", tok.accessToken, "GET");
 
         const wsId = crypto.randomUUID();
-        const label = (body.label || "").trim() || `${check.cloud} Workspace`;
+        const label = ((body.label || "").trim() || `${check.cloud} Workspace`).slice(0, 64);
         const now = Date.now();
 
         await env.DB.prepare(
@@ -424,14 +482,20 @@ export default {
       const wsDeleteMatch = path.match(/^\/api\/workspaces\/([^/]+)$/);
       if (wsDeleteMatch && method === "DELETE") {
         const wsId = decodeURIComponent(wsDeleteMatch[1]);
+        if (!isValidUuid(wsId)) return errorResponse("Invalid workspace ID.", 400);
         const vault = await loadOwnerVault(env, ownerId);
         if (!vault) return errorResponse("Not found", 404);
+        if (!vault.workspaces.some((w) => w.id === wsId)) {
+          return errorResponse("Workspace not found.", 404);
+        }
         if (vault.workspaces.length <= 1) {
           return errorResponse("Keep at least one workspace connected.", 400);
         }
         await env.DB.prepare("DELETE FROM workspaces WHERE id = ? AND owner_id = ?")
           .bind(wsId, ownerId)
           .run();
+        invalidateOwnerTokens(ownerId);
+        invalidateScopeCache(ownerId, wsId);
         return jsonResponse({ ok: true });
       }
 
@@ -439,6 +503,7 @@ export default {
       const accountMatch = path.match(/^\/api\/workspaces\/([^/]+)\/account$/);
       if (accountMatch && method === "GET") {
         const wsId = decodeURIComponent(accountMatch[1]);
+        if (!isValidUuid(wsId)) return errorResponse("Invalid workspace ID.", 400);
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         const info = await fetchLiveAccountInfo(
           ctx.ws.workspace_host,
@@ -453,6 +518,7 @@ export default {
       const scopesListMatch = path.match(/^\/api\/workspaces\/([^/]+)\/scopes$/);
       if (scopesListMatch && method === "GET") {
         const wsId = decodeURIComponent(scopesListMatch[1]);
+        if (!isValidUuid(wsId)) return errorResponse("Invalid workspace ID.", 400);
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         const scopes = await fetchScopesList(ctx.ws.workspace_host, ctx.accessToken);
         cacheScopes(ownerId, wsId, scopes);
@@ -462,6 +528,7 @@ export default {
       // POST /api/workspaces/:wsId/scopes
       if (scopesListMatch && method === "POST") {
         const wsId = decodeURIComponent(scopesListMatch[1]);
+        if (!isValidUuid(wsId)) return errorResponse("Invalid workspace ID.", 400);
         const body = await readJsonBody<{
           scope?: string;
           scope_backend_type?: string;
@@ -470,17 +537,43 @@ export default {
         }>(request);
 
         const scopeName = (body.scope || "").trim();
-        if (!SCOPE_KEY_REGEX.test(scopeName)) {
+        if (!isValidIdentifier(scopeName)) {
           return errorResponse("Invalid scope name (1-128 chars: alphanumeric, -, _, .).", 400);
         }
+
+        const backendType = body.scope_backend_type || "DATABRICKS";
+        if (backendType !== "DATABRICKS" && backendType !== "AZURE_KEYVAULT") {
+          return errorResponse("scope_backend_type must be DATABRICKS or AZURE_KEYVAULT.", 400);
+        }
+
+        if (body.initial_manage_principal && body.initial_manage_principal !== "users") {
+          return errorResponse("initial_manage_principal only supports 'users'.", 400);
+        }
+
+        let validatedAkv: { resource_id: string; dns_name: string } | undefined;
+        if (backendType === "AZURE_KEYVAULT") {
+          const resourceId = (body.backend_azure_keyvault?.resource_id || "").trim();
+          const dnsName = (body.backend_azure_keyvault?.dns_name || "").trim();
+          if (!resourceId.startsWith("/subscriptions/") || resourceId.length > 512) {
+            return errorResponse("Invalid Azure Key Vault Resource ID.", 400);
+          }
+          try {
+            const akvUrl = new URL(dnsName);
+            if (akvUrl.protocol !== "https:" || !akvUrl.hostname.endsWith(".vault.azure.net")) {
+              return errorResponse("Invalid Azure Key Vault DNS name.", 400);
+            }
+          } catch {
+            return errorResponse("Invalid Azure Key Vault DNS URL.", 400);
+          }
+          validatedAkv = { resource_id: resourceId, dns_name: dnsName };
+        }
+
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         await databricksFetch(ctx.ws.workspace_host, "/api/2.0/secrets/scopes/create", ctx.accessToken, "POST", {
           scope: scopeName,
-          scope_backend_type: body.scope_backend_type || "DATABRICKS",
-          ...(body.initial_manage_principal
-            ? { initial_manage_principal: body.initial_manage_principal }
-            : {}),
-          ...(body.backend_azure_keyvault ? { backend_azure_keyvault: body.backend_azure_keyvault } : {}),
+          scope_backend_type: backendType,
+          ...(body.initial_manage_principal ? { initial_manage_principal: "users" } : {}),
+          ...(validatedAkv ? { backend_azure_keyvault: validatedAkv } : {}),
         });
         invalidateScopeCache(ownerId, wsId);
         return jsonResponse({});
@@ -491,7 +584,9 @@ export default {
       if (scopeMatch && method === "DELETE") {
         const wsId = decodeURIComponent(scopeMatch[1]);
         const scopeName = decodeURIComponent(scopeMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         await databricksFetch(ctx.ws.workspace_host, "/api/2.0/secrets/scopes/delete", ctx.accessToken, "POST", {
           scope: scopeName,
@@ -505,7 +600,9 @@ export default {
       if (secretsCollectionMatch && method === "GET") {
         const wsId = decodeURIComponent(secretsCollectionMatch[1]);
         const scopeName = decodeURIComponent(secretsCollectionMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
 
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         const backendType = await resolveScopeBackendType(
@@ -532,7 +629,9 @@ export default {
       if (secretsCollectionMatch && method === "PUT") {
         const wsId = decodeURIComponent(secretsCollectionMatch[1]);
         const scopeName = decodeURIComponent(secretsCollectionMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
 
         const body = await readJsonBody<{
           key?: string;
@@ -541,7 +640,7 @@ export default {
         }>(request);
 
         const key = (body.key || "").trim();
-        if (!SCOPE_KEY_REGEX.test(key)) return errorResponse("Invalid secret key.", 400);
+        if (!isValidIdentifier(key)) return errorResponse("Invalid secret key.", 400);
 
         const hasString = typeof body.string_value === "string";
         const hasBytes = typeof body.bytes_value === "string";
@@ -580,11 +679,14 @@ export default {
       // GET/DELETE /api/workspaces/:wsId/scopes/:scope/secrets/:key
       const secretItemMatch = path.match(/^\/api\/workspaces\/([^/]+)\/scopes\/([^/]+)\/secrets\/([^/]+)$/);
       if (secretItemMatch && method === "GET") {
+        if (isRateLimited(`reveal:${ownerId}`, 60, 60_000)) {
+          return errorResponse("Too many secret reveal requests. Please wait a moment.", 429);
+        }
         const wsId = decodeURIComponent(secretItemMatch[1]);
         const scopeName = decodeURIComponent(secretItemMatch[2]);
         const key = decodeURIComponent(secretItemMatch[3]);
-        if (!SCOPE_KEY_REGEX.test(scopeName) || !SCOPE_KEY_REGEX.test(key)) {
-          return errorResponse("Invalid scope or key name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName) || !isValidIdentifier(key)) {
+          return errorResponse("Invalid workspace, scope, or key name.", 400);
         }
 
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
@@ -613,8 +715,8 @@ export default {
         const wsId = decodeURIComponent(secretItemMatch[1]);
         const scopeName = decodeURIComponent(secretItemMatch[2]);
         const key = decodeURIComponent(secretItemMatch[3]);
-        if (!SCOPE_KEY_REGEX.test(scopeName) || !SCOPE_KEY_REGEX.test(key)) {
-          return errorResponse("Invalid scope or key name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName) || !isValidIdentifier(key)) {
+          return errorResponse("Invalid workspace, scope, or key name.", 400);
         }
 
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
@@ -642,7 +744,9 @@ export default {
       if (aclsMatch && method === "GET") {
         const wsId = decodeURIComponent(aclsMatch[1]);
         const scopeName = decodeURIComponent(aclsMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
 
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         const res = await databricksFetch<{ items?: Array<{ principal: string; permission: string }> }>(
@@ -657,12 +761,19 @@ export default {
       if (aclsMatch && method === "PUT") {
         const wsId = decodeURIComponent(aclsMatch[1]);
         const scopeName = decodeURIComponent(aclsMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
 
         const body = await readJsonBody<{ principal?: string; permission?: string }>(request);
         const principal = (body.principal || "").trim();
         const permission = (body.permission || "").trim();
-        if (!principal || !["READ", "WRITE", "MANAGE"].includes(permission)) {
+        if (
+          !principal ||
+          principal.length > 256 ||
+          /[\r\n\0]/.test(principal) ||
+          !["READ", "WRITE", "MANAGE"].includes(permission)
+        ) {
           return errorResponse("Valid principal and permission (READ, WRITE, MANAGE) are required.", 400);
         }
 
@@ -678,11 +789,15 @@ export default {
       if (aclsMatch && method === "DELETE") {
         const wsId = decodeURIComponent(aclsMatch[1]);
         const scopeName = decodeURIComponent(aclsMatch[2]);
-        if (!SCOPE_KEY_REGEX.test(scopeName)) return errorResponse("Invalid scope name.", 400);
+        if (!isValidUuid(wsId) || !isValidIdentifier(scopeName)) {
+          return errorResponse("Invalid workspace or scope name.", 400);
+        }
 
         const body = await readJsonBody<{ principal?: string }>(request);
         const principal = (body.principal || "").trim();
-        if (!principal) return errorResponse("Principal is required.", 400);
+        if (!principal || principal.length > 256 || /[\r\n\0]/.test(principal)) {
+          return errorResponse("Valid principal is required.", 400);
+        }
 
         const ctx = await getWorkspaceContext(env, ownerId, wsId);
         await databricksFetch(ctx.ws.workspace_host, "/api/2.0/secrets/acls/delete", ctx.accessToken, "POST", {

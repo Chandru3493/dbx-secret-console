@@ -2,6 +2,8 @@ const REDACT_PATTERNS = [
   /Bearer\s+[A-Za-z0-9._-]+/gi,
   /Basic\s+[A-Za-z0-9+/=]+/gi,
   /dose[a-zA-Z0-9_-]{8,}/g,
+  /dapi[a-f0-9]{16,}/gi,
+  /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
 ];
 
 export function sanitizeErrorMessage(err: unknown): string {

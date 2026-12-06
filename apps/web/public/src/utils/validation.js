@@ -12,7 +12,7 @@ const RESERVED_SCOPE_NAMES = new Set(["databricks", "dbfs", "__internal"]);
 export function validateScopeName(name) {
   const trimmed = (name || "").trim();
   if (!trimmed) return "Scope name is required.";
-  if (!SCOPE_KEY_REGEX.test(trimmed)) {
+  if (!SCOPE_KEY_REGEX.test(trimmed) || trimmed === "." || trimmed === "..") {
     return "Scope name must be 1 to 128 characters using letters, numbers, '-', '_', or '.'.";
   }
   if (RESERVED_SCOPE_NAMES.has(trimmed.toLowerCase())) {
@@ -24,7 +24,7 @@ export function validateScopeName(name) {
 export function validateSecretKey(key) {
   const trimmed = (key || "").trim();
   if (!trimmed) return "Secret key is required.";
-  if (!SCOPE_KEY_REGEX.test(trimmed)) {
+  if (!SCOPE_KEY_REGEX.test(trimmed) || trimmed === "." || trimmed === "..") {
     return "Key must be 1 to 128 characters using letters, numbers, '-', '_', or '.'.";
   }
   return null;

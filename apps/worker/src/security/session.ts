@@ -54,15 +54,26 @@ export async function signSessionToken(ownerId: string, signingKey: string): Pro
   return `${signingInput}.${sigB64}`;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function verifySessionToken(
   token: string,
   signingKey: string
 ): Promise<SessionClaims | null> {
+  if (!token || token.length > 1024) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
   const [headerB64, payloadB64, sigB64] = parts;
   try {
+    const header = JSON.parse(decoder.decode(fromBase64Url(headerB64))) as {
+      alg?: string;
+      typ?: string;
+    };
+    if (header.alg !== "HS256" || header.typ !== "JWT") {
+      return null;
+    }
+
     const key = await importHmacKey(signingKey, ["verify"]);
     const valid = await crypto.subtle.verify(
       "HMAC",
@@ -73,7 +84,12 @@ export async function verifySessionToken(
     if (!valid) return null;
 
     const claims = JSON.parse(decoder.decode(fromBase64Url(payloadB64))) as SessionClaims;
-    if (!claims.sub || !claims.exp || claims.exp <= Math.floor(Date.now() / 1000)) {
+    if (
+      typeof claims.sub !== "string" ||
+      !UUID_REGEX.test(claims.sub) ||
+      typeof claims.exp !== "number" ||
+      claims.exp <= Math.floor(Date.now() / 1000)
+    ) {
       return null;
     }
     return claims;
@@ -105,8 +121,13 @@ export function buildClearSessionCookie(): string {
 }
 
 export function verifyCsrfAndOrigin(request: Request, allowedOriginsCsv: string): boolean {
+  const secFetchSite = (request.headers.get("Sec-Fetch-Site") || "").toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+
   const method = request.method.toUpperCase();
-  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+  if (method === "GET" || method === "HEAD") {
     return true;
   }
 

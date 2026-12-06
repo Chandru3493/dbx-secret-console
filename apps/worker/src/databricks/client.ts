@@ -20,6 +20,8 @@ export async function databricksFetch<T>(
 ): Promise<T> {
   const resp = await fetch(`${workspaceHost}${path}`, {
     method,
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",

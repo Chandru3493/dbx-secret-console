@@ -67,12 +67,14 @@ export function validateWorkspaceHost(
   const hostname = parsed.hostname.toLowerCase();
   if (
     !hostname ||
+    hostname.endsWith(".") ||
+    !/^[a-z0-9.-]+$/.test(hostname) ||
     hostname === "localhost" ||
     hostname.endsWith(".local") ||
     hostname.endsWith(".internal") ||
     isIpLiteral(hostname)
   ) {
-    throw new HostValidationError("Localhost, IP literals, and private hosts are blocked.");
+    throw new HostValidationError("Localhost, IP literals, non-ASCII, and private hosts are blocked.");
   }
 
   const customSuffixes = customSuffixesCsv
