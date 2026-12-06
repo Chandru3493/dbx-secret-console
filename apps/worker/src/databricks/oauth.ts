@@ -1,4 +1,4 @@
-import { DatabricksApiError } from "./client";
+import { DatabricksApiError, upstreamFetch } from "./client";
 
 interface CachedToken {
   accessToken: string;
@@ -44,10 +44,8 @@ export async function getWorkspaceAccessToken(
     }
   }
 
-  const resp = await fetch(`${workspaceHost}/oidc/v1/token`, {
+  const resp = await upstreamFetch(`${workspaceHost}/oidc/v1/token`, {
     method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Basic ${encodeBasicAuth(clientId, clientSecret)}`,
       "Content-Type": "application/x-www-form-urlencoded",

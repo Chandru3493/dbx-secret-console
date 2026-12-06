@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decryptSecret, encryptSecret } from "../src/crypto/envelope";
+import { DatabricksApiError, upstreamFetch } from "../src/databricks/client";
 import { sanitizeErrorMessage } from "../src/security/redaction";
 import { signSessionToken, verifyCsrfAndOrigin, verifySessionToken } from "../src/security/session";
 import { validateWorkspaceHost } from "../src/security/ssrf";
@@ -107,5 +108,36 @@ describe("Log and error redaction", () => {
     expect(msg).not.toContain("dapi0123456789abcdef0123");
     expect(msg).not.toContain("dose_secret12345");
     expect(msg).not.toContain("eyJhbGciOiJIUzI1NiJ9");
+  });
+});
+
+describe("Upstream fetch redirect and error handling", () => {
+  it("uses manual redirect mode and rejects 3xx responses and network failures safely", async () => {
+    const redirectMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.redirect).toBe("manual");
+      return new Response(null, { status: 302, headers: { Location: "https://evil.example.com" } });
+    });
+    vi.stubGlobal("fetch", redirectMock);
+    try {
+      await expect(
+        upstreamFetch("https://adb-123.7.azuredatabricks.net/api/2.0/secrets/scopes/list", {
+          method: "GET",
+        })
+      ).rejects.toMatchObject({ status: 502, errorCode: "UPSTREAM_REDIRECT" } satisfies Partial<DatabricksApiError>);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const netErrMock = vi.fn(async () => {
+      throw new TypeError("fetch failed");
+    });
+    vi.stubGlobal("fetch", netErrMock);
+    try {
+      await expect(
+        upstreamFetch("https://adb-123.7.azuredatabricks.net/oidc/v1/token", { method: "POST" })
+      ).rejects.toMatchObject({ status: 502, errorCode: "UPSTREAM_UNREACHABLE" } satisfies Partial<DatabricksApiError>);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

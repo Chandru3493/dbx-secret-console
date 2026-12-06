@@ -11,6 +11,44 @@ export class DatabricksApiError extends Error {
   }
 }
 
+export async function upstreamFetch(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 15_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let resp: Response;
+  try {
+    resp = await fetch(url, {
+      ...init,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      throw new DatabricksApiError(504, "UPSTREAM_TIMEOUT", "Databricks workspace request timed out.");
+    }
+    throw new DatabricksApiError(
+      502,
+      "UPSTREAM_UNREACHABLE",
+      "Unable to reach Databricks workspace host. Verify the workspace URL and availability."
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (resp.status >= 300 && resp.status < 400) {
+    throw new DatabricksApiError(
+      502,
+      "UPSTREAM_REDIRECT",
+      "Databricks endpoint attempted an unexpected redirect."
+    );
+  }
+
+  return resp;
+}
+
 export async function databricksFetch<T>(
   workspaceHost: string,
   path: string,
@@ -18,10 +56,8 @@ export async function databricksFetch<T>(
   method: "GET" | "POST" = "GET",
   body?: unknown
 ): Promise<T> {
-  const resp = await fetch(`${workspaceHost}${path}`, {
+  const resp = await upstreamFetch(`${workspaceHost}${path}`, {
     method,
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
