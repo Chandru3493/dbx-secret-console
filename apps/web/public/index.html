@@ -8,7 +8,33 @@
     content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
   />
   <meta name="referrer" content="no-referrer" />
-  <title>DBX Secret Console</title>
+  <title>Databricks Secret Manager (DBX Secret Console) — UI for Secret Scopes, Secrets &amp; ACLs</title>
+  <meta
+    name="description"
+    content="Open-source web UI to view, create, update, and delete Databricks Secret Scopes, secrets, and scope ACL permissions across AWS, Azure, and GCP workspaces with zero secret persistence."
+  />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#13171B" />
+  <link rel="canonical" href="https://dbx-secret-console.pages.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DBX Secret Console" />
+  <meta property="og:title" content="Databricks Secret Manager — Web UI for Databricks Secret Scopes &amp; ACLs" />
+  <meta
+    property="og:description"
+    content="Manage Databricks secret scopes, reveal or rotate keys on demand, and configure READ/WRITE/MANAGE ACLs across AWS, Azure, and GCP workspaces."
+  />
+  <meta property="og:url" content="https://dbx-secret-console.pages.dev/" />
+  <meta property="og:image" content="https://dbx-secret-console.pages.dev/assets/og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Databricks Secret Manager (DBX Secret Console) interface overview" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Databricks Secret Manager — Web UI for Databricks Secret Scopes &amp; ACLs" />
+  <meta
+    name="twitter:description"
+    content="Open-source web console for Databricks Secret Scopes, Secrets CRUD up to 128 KB, and ACLs with zero customer secret persistence."
+  />
+  <meta name="twitter:image" content="https://dbx-secret-console.pages.dev/assets/og-preview.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png" />
   <link rel="stylesheet" href="/styles/tokens.css" />
   <link rel="stylesheet" href="/styles/base.css" />
@@ -30,7 +56,60 @@
   <link rel="modulepreload" href="/src/components/toast.js" />
 </head>
 <body>
-  <div id="app" class="app-root"></div>
+  <div id="app" class="app-root">
+    <main class="intro-split">
+      <section class="intro-left">
+        <div class="intro-brand">
+          <img src="/assets/Databricks-Emblem.png" alt="Databricks Secret Manager" class="intro-brand-emblem" />
+          <div>
+            <span class="intro-brand-title">DBX Secret Console</span>
+            <span class="intro-brand-sub">Databricks secret scope management</span>
+          </div>
+        </div>
+        <div class="intro-card-wrap">
+          <div class="intro-card">
+            <h2 class="intro-card-title">Welcome</h2>
+            <p class="intro-card-sub">Connect your Workspace Admin Service Principal via OAuth to manage Databricks Secret Scopes, secrets, and ACL permissions.</p>
+          </div>
+        </div>
+        <footer class="intro-footer">&copy; 2026 DBX Secret Console &bull; Open Source (MIT)</footer>
+      </section>
+      <section class="intro-right">
+        <div class="intro-right-inner">
+          <h1 class="intro-hero-title">Manage Databricks secret scopes, all in one place.</h1>
+          <p class="intro-hero-desc">
+            Databricks provides no native UI for secret scopes. Connect a Workspace Admin Service Principal to browse scopes, reveal keys, and manage secrets or ACLs using <strong>/api/2.0/secrets</strong>.
+          </p>
+          <div class="intro-feature-list">
+            <div class="intro-feature-item">
+              <div>
+                <h3 class="intro-feature-title">Multi-workspace switching</h3>
+                <p class="intro-feature-desc">Switch across AWS, Azure, and GCP Databricks workspaces under one Service Principal.</p>
+              </div>
+            </div>
+            <div class="intro-feature-item">
+              <div>
+                <h3 class="intro-feature-title">On-demand secret reveal &amp; editing</h3>
+                <p class="intro-feature-desc">Keys stay masked until clicked, with live UTF-8 byte tracking up to 128 KB and READ/WRITE/MANAGE ACL controls.</p>
+              </div>
+            </div>
+            <div class="intro-feature-item">
+              <div>
+                <h3 class="intro-feature-title">Key Vault protection</h3>
+                <p class="intro-feature-desc">Blocks unsupported edits on scopes managed externally by Azure Key Vault.</p>
+              </div>
+            </div>
+            <div class="intro-feature-item">
+              <div>
+                <h3 class="intro-feature-title">Zero secret persistence</h3>
+                <p class="intro-feature-desc">Customer secret values never touch D1 or browser storage; Service Principal credentials stay AES-256-GCM encrypted and purge on disconnect.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-stack" aria-live="polite"></div>
   <script type="module" src="/src/main.js"></script>

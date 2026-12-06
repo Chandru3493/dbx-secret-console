@@ -262,7 +262,7 @@ export function renderIntroPage({ onConnect }) {
         el(
           "div",
           { className: "intro-card" },
-          el("h1", { className: "intro-card-title" }, "Welcome"),
+          el("h2", { className: "intro-card-title" }, "Welcome"),
           el(
             "p",
             { className: "intro-card-sub" },
@@ -280,7 +280,7 @@ export function renderIntroPage({ onConnect }) {
         "div",
         { className: "intro-right-inner" },
         el(
-          "h2",
+          "h1",
           { className: "intro-hero-title" },
           "Manage Databricks secret scopes, all in one place."
         ),

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /scopes/
+
+Sitemap: https://dbx-secret-console.pages.dev/sitemap.xml
