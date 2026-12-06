@@ -98,18 +98,17 @@
   width: 100%;
   margin-top: 4px;
   padding: 10px 14px;
-  background: var(--bg-surface-elevated);
-  border: 1px solid var(--border-default);
+  background: var(--action-blue);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  color: var(--text-primary);
+  color: var(--text-inverse);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .btn-connect:hover:not(:disabled) {
-  background: var(--bg-surface-hover);
-  border-color: var(--border-strong);
+  background: var(--action-blue-hover);
 }
 
 .btn-connect:disabled {
