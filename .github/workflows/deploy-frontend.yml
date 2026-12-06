@@ -1,0 +1,36 @@
+name: Deploy Frontend (Cloudflare Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy-frontend:
+    name: Verify & Deploy Cloudflare Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify frontend CSP & security invariants
+        run: |
+          if grep -rnE "^[^/*]*\b(localStorage|sessionStorage|eval|Function)\b|^[^/*]*innerHTML\s*=|\bstyle\s*:" apps/web/public/src; then
+            echo "ERROR: Forbidden browser storage, inline style attribute, or unsafe DOM sink detected."
+            exit 1
+          fi
+          test -f apps/web/public/_headers
+
+      - name: Deploy to Cloudflare Pages (dbx-secret-console)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/web
+          command: pages deploy public --project-name=dbx-secret-console --branch=main

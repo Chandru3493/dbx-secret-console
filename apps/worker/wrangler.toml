@@ -1,0 +1,21 @@
+name = "dbx-secret-console-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dbx-secret-console-db"
+database_id = "ba709350-74e9-4600-8b9d-43edb1050b28"
+migrations_dir = "migrations"
+
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGIN = "https://dbx-secret-console.pages.dev"
+
+# Secrets configured via `wrangler secret put` (NEVER commit values here):
+# - ENCRYPTION_KEY (256-bit base64 KEK for AES-256-GCM envelope encryption)
+# - SESSION_SIGNING_KEY (HMAC-SHA256 key for __Host-dbx_session cookies)

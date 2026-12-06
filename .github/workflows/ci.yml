@@ -1,0 +1,54 @@
+name: CI Checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  frontend-checks:
+    name: Frontend CSP & Security Invariants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check forbidden browser storage, inline styles, and unsafe DOM sinks
+        run: |
+          if grep -rnE "^[^/*]*\b(localStorage|sessionStorage|eval|Function)\b|^[^/*]*innerHTML\s*=|\bstyle\s*:" apps/web/public/src; then
+            echo "ERROR: Forbidden browser storage, inline style attribute, or unsafe DOM sink detected."
+            exit 1
+          fi
+      - name: Verify Cloudflare Pages security headers
+        run: |
+          test -f apps/web/public/_headers
+          grep -q "Content-Security-Policy" apps/web/public/_headers
+          grep -q "X-Frame-Options: DENY" apps/web/public/_headers
+
+  backend-checks:
+    name: Worker Typecheck, Security Tests & SQL Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate D1 SQL migrations
+        run: sqlite3 :memory: < apps/worker/migrations/0001_initial_schema.sql
+      - name: Install dependencies, typecheck, and run Vitest
+        working-directory: apps/worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm test

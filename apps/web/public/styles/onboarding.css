@@ -1,0 +1,233 @@
+/* ==========================================================================
+   Split-Screen Intro & Connect Layout (Matching Reference UI)
+   ========================================================================== */
+
+.intro-split {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-canvas);
+}
+
+/* Left Panel: Header + Centered Card + Footer */
+.intro-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px 36px;
+  background: var(--bg-canvas);
+}
+
+.intro-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.intro-brand-emblem {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.intro-brand-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.intro-brand-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  display: block;
+  margin-top: 2px;
+}
+
+.intro-card-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 0;
+}
+
+.intro-card {
+  width: 100%;
+  max-width: 410px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 28px;
+}
+
+.intro-card-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.intro-card-sub {
+  margin: 0 0 22px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.connect-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.host-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.host-row {
+  display: grid;
+  grid-template-columns: 0.4fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.btn-connect {
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 14px;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-connect:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.btn-connect:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.intro-footer {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Right Panel: Deep Navy-Slate Overview */
+.intro-right {
+  background: var(--bg-right-panel);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+}
+
+.intro-right-inner {
+  width: 100%;
+  max-width: 520px;
+}
+
+.intro-hero-title {
+  margin: 0 0 14px;
+  font-size: 32px;
+  line-height: 1.18;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.intro-hero-desc {
+  margin: 0 0 32px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.intro-feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.intro-feature-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.intro-feature-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.intro-feature-icon.tone-blue {
+  background: rgba(71, 102, 168, 0.22);
+  color: #8BA8E5;
+}
+
+.intro-feature-icon.tone-teal {
+  background: rgba(52, 128, 118, 0.22);
+  color: #77BFB5;
+}
+
+.intro-feature-icon.tone-amber {
+  background: rgba(162, 109, 86, 0.22);
+  color: #D49C82;
+}
+
+.intro-feature-icon.tone-slate {
+  background: rgba(98, 110, 148, 0.22);
+  color: #A3AFD4;
+}
+
+.intro-feature-title {
+  margin: 0 0 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.intro-feature-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 960px) {
+  .intro-split {
+    grid-template-columns: 1fr;
+  }
+
+  .intro-left {
+    padding: 22px 20px;
+  }
+
+  .intro-right {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+    padding: 36px 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .host-row {
+    grid-template-columns: 1fr;
+  }
+}
