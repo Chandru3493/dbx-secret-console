@@ -128,8 +128,7 @@ export function openCreateScopeModal({ onSubmit }) {
         "div",
         { className: "field" },
         el("label", { className: "field-label" }, "Scope Name"),
-        nameInput,
-        el("span", { className: "field-hint" }, "Alphanumeric, '-', '_', '.' (max 128 chars).")
+        nameInput
       ),
       el(
         "div",
