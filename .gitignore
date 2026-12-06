@@ -1,0 +1,37 @@
+# Local planning & personal notes (excluded from open-source repository)
+plan.md
+
+# Environment-specific Wrangler configs (copy from wrangler.example.toml for self-hosting)
+**/wrangler.toml
+
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.wrangler/
+.dev.vars
+.dev.vars.*
+__pycache__/
+*.pyc
+
+# Environment & secrets (NEVER commit credentials)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local databases & logs
+*.sqlite
+*.db
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,45 @@
+name: Deploy Frontend (Cloudflare Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy-frontend:
+    name: Verify & Deploy Cloudflare Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify frontend CSP & security invariants
+        run: |
+          if grep -rnE "^[^/*]*\b(localStorage|sessionStorage|eval|Function)\b|^[^/*]*innerHTML\s*=|\bstyle\s*:" apps/web/public/src; then
+            echo "ERROR: Forbidden browser storage, inline style attribute, or unsafe DOM sink detected."
+            exit 1
+          fi
+          test -f apps/web/public/_headers
+
+      - name: Generate Pages wrangler.toml from secrets
+        working-directory: apps/web
+        env:
+          CF_PAGES_PROJECT: ${{ secrets.CF_PAGES_PROJECT }}
+          CF_WORKER_NAME: ${{ secrets.CF_WORKER_NAME }}
+        run: |
+          printf 'name = "%s"\npages_build_output_dir = "public"\ncompatibility_date = "2026-12-01"\n\n[[services]]\nbinding = "API_WORKER"\nservice = "%s"\n' \
+            "$CF_PAGES_PROJECT" "$CF_WORKER_NAME" > wrangler.toml
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/web
+          command: pages deploy public --project-name=${{ secrets.CF_PAGES_PROJECT }} --branch=main

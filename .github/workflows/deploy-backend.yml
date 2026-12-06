@@ -1,0 +1,73 @@
+name: Deploy Backend (Cloudflare Worker & D1)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/worker/**"
+      - ".github/workflows/deploy-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  deploy-backend:
+    name: Test, Migrate D1 & Deploy Worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Worker dependencies, typecheck, and run tests
+        working-directory: apps/worker
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm test
+
+      - name: Generate Worker wrangler.toml from secrets
+        working-directory: apps/worker
+        env:
+          CF_WORKER_NAME: ${{ secrets.CF_WORKER_NAME }}
+          CF_D1_NAME: ${{ secrets.CF_D1_NAME }}
+          CF_D1_ID: ${{ secrets.CF_D1_ID }}
+          CF_ALLOWED_ORIGIN: ${{ secrets.CF_ALLOWED_ORIGIN }}
+        run: |
+          printf 'name = "%s"\nmain = "src/index.ts"\ncompatibility_date = "2026-12-01"\ncompatibility_flags = ["nodejs_compat"]\n\n[observability]\nenabled = false\n\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "%s"\ndatabase_id = "%s"\nmigrations_dir = "migrations"\n\n[vars]\nENVIRONMENT = "production"\nALLOWED_ORIGIN = "%s"\n' \
+            "$CF_WORKER_NAME" "$CF_D1_NAME" "$CF_D1_ID" "$CF_ALLOWED_ORIGIN" > wrangler.toml
+
+      - name: Apply Cloudflare D1 migrations
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/worker
+          command: d1 migrations apply ${{ secrets.CF_D1_NAME }} --remote
+
+      - name: Deploy Cloudflare Worker BFF
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: apps/worker
+          command: deploy
+
+      - name: Sync Worker Encryption & Session Secrets
+        working-directory: apps/worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WORKER_ENCRYPTION_KEY: ${{ secrets.WORKER_ENCRYPTION_KEY }}
+          WORKER_SESSION_SIGNING_KEY: ${{ secrets.WORKER_SESSION_SIGNING_KEY }}
+        run: |
+          if [ -n "$WORKER_ENCRYPTION_KEY" ]; then
+            printf '%s' "$WORKER_ENCRYPTION_KEY" | npx wrangler secret put ENCRYPTION_KEY
+          fi
+          if [ -n "$WORKER_SESSION_SIGNING_KEY" ]; then
+            printf '%s' "$WORKER_SESSION_SIGNING_KEY" | npx wrangler secret put SESSION_SIGNING_KEY
+          fi

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="databricks-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
+  />
+  <meta name="referrer" content="no-referrer" />
+  <title>DBX Secret Console</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles/tokens.css" />
+  <link rel="stylesheet" href="/styles/base.css" />
+  <link rel="stylesheet" href="/styles/onboarding.css" />
+  <link rel="stylesheet" href="/styles/workspace.css" />
+  <link rel="modulepreload" href="/src/main.js" />
+  <link rel="modulepreload" href="/src/router.js" />
+  <link rel="modulepreload" href="/src/state/store.js" />
+  <link rel="modulepreload" href="/src/api/client.js" />
+  <link rel="modulepreload" href="/src/utils/dom.js" />
+  <link rel="modulepreload" href="/src/utils/encoding.js" />
+  <link rel="modulepreload" href="/src/utils/validation.js" />
+  <link rel="modulepreload" href="/src/components/introPage.js" />
+  <link rel="modulepreload" href="/src/components/topBar.js" />
+  <link rel="modulepreload" href="/src/components/scopesPanel.js" />
+  <link rel="modulepreload" href="/src/components/secretsPanel.js" />
+  <link rel="modulepreload" href="/src/components/aclsTab.js" />
+  <link rel="modulepreload" href="/src/components/toast.js" />
+</head>
+<body>
+  <div id="app" class="app-root"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

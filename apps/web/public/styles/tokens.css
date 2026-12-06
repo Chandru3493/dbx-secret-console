@@ -1,0 +1,45 @@
+/* ==========================================================================
+   Databricks Dark Mode Tokens (Charcoal + Deep Slate-Navy + #FF3621 Emblem)
+   ========================================================================== */
+
+:root {
+  --dbx-lava: #FF3621;
+  --dbx-lava-hover: #E62E1B;
+  --dbx-navy: #1B3139;
+
+  --bg-canvas: #111317;
+  --bg-rail: #13161B;
+  --bg-topbar: #15181E;
+  --bg-surface: #181B21;
+  --bg-surface-elevated: #1D2129;
+  --bg-surface-hover: #242933;
+  --bg-input: #12151A;
+  --bg-selected: #1E2433;
+  --bg-right-panel: #1C2231;
+
+  --border-subtle: #272D37;
+  --border-default: #333A46;
+  --border-strong: #465061;
+
+  --text-primary: #F3F6FA;
+  --text-secondary: #B8C1CE;
+  --text-muted: #939EAD;
+  --text-inverse: #FFFFFF;
+
+  --action-blue: #2272B4;
+  --action-blue-hover: #2982CC;
+
+  --status-warning-bg: #251F14;
+  --status-warning-border: #634B20;
+  --status-warning-text: #E2B366;
+
+  --status-danger: #D94848;
+  --status-danger-bg: #261619;
+  --status-danger-border: #59282B;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, "Liberation Mono", Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+}
