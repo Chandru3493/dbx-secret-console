@@ -85,7 +85,7 @@ export function renderTopBar({
           "button",
           {
             type: "button",
-            className: "btn btn-secondary btn-sm w-full",
+            className: "btn btn-primary btn-sm w-full",
             onClick: () => {
               closeMenu();
               onOpenAddWorkspace();
@@ -151,7 +151,7 @@ export function renderTopBar({
           "button",
           {
             type: "button",
-            className: "btn btn-secondary btn-sm w-full",
+            className: "btn btn-primary btn-sm w-full",
             onClick: () => {
               closeMenu();
               onOpenRotateSecret();
