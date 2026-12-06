@@ -73,19 +73,19 @@ code,
 }
 
 .btn-secondary {
-  background: #252B36;
+  background: var(--bg-control);
   color: var(--text-primary);
-  border-color: #3D4657;
+  border-color: var(--border-control);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #2E3644;
-  border-color: #505B70;
+  background: var(--bg-control-hover);
+  border-color: var(--border-control-hover);
 }
 
 .btn-ghost {
   background: transparent;
-  color: #C7D0DC;
+  color: var(--text-control);
 }
 
 .btn-ghost:hover:not(:disabled) {
@@ -117,7 +117,7 @@ code,
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
-  color: #C7D0DC;
+  color: var(--text-control);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,9 +264,9 @@ code,
   border-radius: var(--radius-sm);
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid #3A4352;
-  color: #D2DAE5;
-  background: #232934;
+  border: 1px solid var(--border-control);
+  color: var(--text-control);
+  background: var(--bg-tag);
   white-space: nowrap;
 }
 
@@ -280,7 +280,7 @@ code,
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(9, 13, 16, 0.78);
+  background: rgba(11, 14, 17, 0.8);
   display: flex;
   align-items: center;
   justify-content: center;
