@@ -15,7 +15,7 @@ export function renderTopBar({
   const activeWs = state.workspaces.find((w) => w.id === state.activeWorkspaceId) || state.workspaces[0];
   const sp = state.servicePrincipal;
   const acc = state.liveAccount;
-  const switcherMenu = el("div", { className: "popover-menu right hidden" });
+  const switcherMenu = el("div", { className: "popover-menu hidden" });
 
   function closeMenu() {
     switcherOpen = false;
