@@ -113,6 +113,8 @@
   left: 0;
   right: 0;
   width: 100%;
+  max-height: min(460px, calc(100vh - 80px));
+  overflow-y: auto;
   background: var(--bg-canvas);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);

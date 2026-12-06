@@ -50,4 +50,9 @@
   --skel-base: #262E37;
   --skel-highlight: #333E4A;
   --skel-border: #313B46;
+
+  --scroll-track: #13171B;
+  --scroll-thumb: #2A333D;
+  --scroll-thumb-hover: #3B4755;
+  --scroll-thumb-active: #4B596A;
 }
