@@ -271,7 +271,31 @@ export function renderIntroPage({ onConnect }) {
           form
         )
       ),
-      el("footer", { className: "intro-footer" }, "© 2026 DBX Secret Console")
+      el(
+        "footer",
+        { className: "intro-footer" },
+        el("span", {}, "© 2026 DBX Secret Console"),
+        el("span", { "aria-hidden": "true" }, "·"),
+        el(
+          "a",
+          {
+            href: "https://github.com/Chandru3493/dbx-secret-console",
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          "Open Source (MIT)"
+        ),
+        el("span", { "aria-hidden": "true" }, "·"),
+        el(
+          "a",
+          {
+            href: "https://github.com/Chandru3493/dbx-secret-console/blob/main/SECURITY.md",
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          "Security Policy"
+        )
+      )
     ),
     el(
       "section",

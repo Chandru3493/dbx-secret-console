@@ -8,10 +8,10 @@
     content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';"
   />
   <meta name="referrer" content="no-referrer" />
-  <title>Databricks Secret Manager (DBX Secret Console) — UI for Secret Scopes, Secrets &amp; ACLs</title>
+  <title>Databricks Secret Manager — Manage Secret Scopes &amp; ACLs</title>
   <meta
     name="description"
-    content="Open-source web UI to view, create, update, and delete Databricks Secret Scopes, secrets, and scope ACL permissions across AWS, Azure, and GCP workspaces with zero secret persistence."
+    content="Open-source web UI to view, edit, and secure Databricks Secret Scopes, secrets, and ACL permissions across AWS, Azure, and GCP with zero retention."
   />
   <meta name="robots" content="index, follow" />
   <meta name="google-site-verification" content="0YU5YswEh-UGafamR4wlUgedvptraCrtEQ1_L0N6GP4" />
@@ -19,10 +19,10 @@
   <link rel="canonical" href="https://dbx-secret-console.pages.dev/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="DBX Secret Console" />
-  <meta property="og:title" content="Databricks Secret Manager — Web UI for Databricks Secret Scopes &amp; ACLs" />
+  <meta property="og:title" content="Databricks Secret Manager — Manage Secret Scopes &amp; ACLs" />
   <meta
     property="og:description"
-    content="Manage Databricks secret scopes, reveal or rotate keys on demand, and configure READ/WRITE/MANAGE ACLs across AWS, Azure, and GCP workspaces."
+    content="Open-source web UI to view, edit, and secure Databricks Secret Scopes, secrets, and ACL permissions across AWS, Azure, and GCP with zero retention."
   />
   <meta property="og:url" content="https://dbx-secret-console.pages.dev/" />
   <meta property="og:image" content="https://dbx-secret-console.pages.dev/assets/og-preview.png" />
@@ -30,10 +30,10 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Databricks Secret Manager (DBX Secret Console) interface overview" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Databricks Secret Manager — Web UI for Databricks Secret Scopes &amp; ACLs" />
+  <meta name="twitter:title" content="Databricks Secret Manager — Manage Secret Scopes &amp; ACLs" />
   <meta
     name="twitter:description"
-    content="Open-source web console for Databricks Secret Scopes, Secrets CRUD up to 128 KB, and ACLs with zero customer secret persistence."
+    content="Open-source web UI to view, edit, and secure Databricks Secret Scopes, secrets, and ACL permissions across AWS, Azure, and GCP with zero retention."
   />
   <meta name="twitter:image" content="https://dbx-secret-console.pages.dev/assets/og-preview.png" />
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon.png" />
@@ -73,7 +73,13 @@
             <p class="intro-card-sub">Connect your Workspace Admin Service Principal via OAuth to manage Databricks Secret Scopes, secrets, and ACL permissions.</p>
           </div>
         </div>
-        <footer class="intro-footer">&copy; 2026 DBX Secret Console &bull; Open Source (MIT)</footer>
+        <footer class="intro-footer">
+          <span>&copy; 2026 DBX Secret Console</span>
+          <span aria-hidden="true">&middot;</span>
+          <a href="https://github.com/Chandru3493/dbx-secret-console" target="_blank" rel="noopener noreferrer">Open Source (MIT)</a>
+          <span aria-hidden="true">&middot;</span>
+          <a href="https://github.com/Chandru3493/dbx-secret-console/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security Policy</a>
+        </footer>
       </section>
       <section class="intro-right">
         <div class="intro-right-inner">
